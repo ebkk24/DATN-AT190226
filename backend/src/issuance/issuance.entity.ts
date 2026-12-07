@@ -121,6 +121,9 @@ export class IssuedCertificate {
   @Column({ type: 'varchar', length: 64, nullable: true })
   revocationTxid?: string | null;
 
+  @Column({ type: 'uuid', nullable: true })
+  revocationBatchId?: string | null;
+
   // Checkpoint được lưu trước khi broadcast để retry không tạo giao dịch mới.
   @Column({ type: 'varchar', length: 64, nullable: true })
   revocationIntentTxid?: string | null;

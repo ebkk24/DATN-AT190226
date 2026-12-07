@@ -8,6 +8,7 @@ import { IssuanceBatch } from './issuance/issuance-batch.entity';
 import { IssuanceOutbox } from './issuance/issuance-outbox.entity';
 import { VerificationLog } from './verification/entities/verification-log.entity';
 import { AuditLog } from './audit/audit.entity';
+import { RevocationBatch } from './revocation/revocation-batch.entity';
 
 dotenv.config({
   path: process.env.DATN_ENV_FILE || path.resolve(process.cwd(), '../.env'),
@@ -36,6 +37,7 @@ export default new DataSource({
     IssuanceOutbox,
     VerificationLog,
     AuditLog,
+    RevocationBatch,
   ],
   migrations: [path.join(__dirname, 'migrations', '*.{js,ts}')],
   migrationsTableName: 'typeorm_migrations',

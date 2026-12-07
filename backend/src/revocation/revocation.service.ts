@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -187,14 +188,21 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
       row = await queryRunner.manager.findOne(IssuedCertificate, { where: { id } });
       if (!row) throw new NotFoundException('Khong tim thay chung thu');
       if (row.status === 'revoked' && row.revocationTxid) return this.response(row);
-      if (!['issued', 'revocation_pending', 'revocation_reconciliation_required'].includes(row.status)) {
+      if (!['revocation_requested', 'revocation_pending', 'revocation_reconciliation_required'].includes(row.status)) {
+        if (row.status === 'issued') {
+          throw new ForbiddenException('Cần có đề nghị thu hồi của Maker trước khi Checker duyệt');
+        }
         throw new ForbiddenException('Chi thu hoi duoc chung thu da phat hanh');
       }
 
-      if (row.status === 'issued') {
+      if (row.status === 'revocation_requested') {
+        // Hai người khác nhau: người đề nghị không tự duyệt thu hồi.
+        if (row.revocationRequestedBy && row.revocationRequestedBy === revokedBy) {
+          throw new ForbiddenException('Người đề nghị không được tự duyệt thu hồi');
+        }
         row.status = 'revocation_pending';
         row.revokedBy = revokedBy;
-        row.revokeReason = reason || null;
+        row.revokeReason = row.revokeReason || reason || null;
         row.revocationError = null;
         await queryRunner.manager.save(row);
         revocationStarted = true;
@@ -295,6 +303,56 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
     } finally {
       this.reconcileRunning = false;
     }
+  }
+
+  // Bước 1: Maker đề nghị thu hồi văn bằng do chính mình lập; chưa tạo giao dịch nào.
+  async requestRevocation(id: string, reason: string, requestedBy: string) {
+    const row = await this.repo.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Khong tim thay chung thu');
+    if (row.requestedBy !== requestedBy) {
+      throw new ForbiddenException('Maker chỉ đề nghị thu hồi văn bằng do mình lập');
+    }
+    if (row.status === 'revocation_requested') return this.response(row);
+    if (row.status !== 'issued') {
+      throw new ForbiddenException('Chỉ đề nghị thu hồi được văn bằng đang ở trạng thái đã cấp');
+    }
+    const result = await this.repo.update(
+      { id, status: 'issued' },
+      {
+        status: 'revocation_requested',
+        revokeReason: reason.trim(),
+        revocationRequestedBy: requestedBy,
+        revocationRequestedAt: new Date(),
+      },
+    );
+    if (!result.affected) throw new ConflictException('Trạng thái văn bằng vừa thay đổi, hãy tải lại');
+    await this.audit.log({
+      action: 'revoke_request',
+      actor: requestedBy,
+      actorRole: 'maker',
+      targetId: row.id,
+      detail: row.certUid,
+    });
+    return this.response({ ...row, status: 'revocation_requested' } as IssuedCertificate);
+  }
+
+  // Checker từ chối đề nghị: văn bằng trở lại trạng thái đã cấp.
+  async rejectRevocation(id: string, note: string, rejectedBy: string) {
+    const row = await this.repo.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Khong tim thay chung thu');
+    const result = await this.repo.update(
+      { id, status: 'revocation_requested' },
+      { status: 'issued', revokeReason: null, revocationRequestedBy: null, revocationRequestedAt: null },
+    );
+    if (!result.affected) throw new ConflictException('Văn bằng không có đề nghị thu hồi đang chờ duyệt');
+    await this.audit.log({
+      action: 'revoke_reject',
+      actor: rejectedBy,
+      actorRole: 'checker',
+      targetId: row.id,
+      detail: note ? `${row.certUid}: ${note}` : row.certUid,
+    });
+    return this.response({ ...row, status: 'issued' } as IssuedCertificate);
   }
 
   async isRevoked(certUid: string): Promise<{ revoked: boolean; pending?: boolean; txid?: string }> {

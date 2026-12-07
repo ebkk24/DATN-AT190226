@@ -126,9 +126,12 @@ const modifiedRecipient = structuredClone(certificate);
 modifiedRecipient.credentialSubject.name += " [ĐÃ SỬA]";
 const modifiedCredential = structuredClone(certificate);
 modifiedCredential.name += " [ĐÃ SỬA]";
+// Đổi một chữ số của targetHash trong proofValue. Không sửa ký tự base58 cuối: phép sửa đó có lúc chỉ
+// đổi hoa/thường của một chữ số hex trong CBOR (ví dụ "f" thành "F"), giá trị không đổi nên vẫn VALID.
 const modifiedProof = structuredClone(certificate);
-const pv = modifiedProof.proof.proofValue;
-modifiedProof.proof.proofValue = pv.slice(0, -1) + (pv.endsWith("1") ? "2" : "1");
+const proofReceipt = LDMerkleProof2019.decodeMerkleProof2019(modifiedProof.proof);
+proofReceipt.targetHash = proofReceipt.targetHash.slice(0, -1) + (proofReceipt.targetHash.endsWith("0") ? "1" : "0");
+modifiedProof.proof.proofValue = new Encoder(proofReceipt).encode();
 const modifiedTxid = structuredClone(certificate);
 const receipt = LDMerkleProof2019.decodeMerkleProof2019(modifiedTxid.proof);
 receipt.anchors = receipt.anchors.map((anchor) => anchor.replace(/:[0-9a-f]{64}$/i, `:${"0".repeat(64)}`));
@@ -145,15 +148,31 @@ const holderRow = holder.body.find((x) => x.id === id);
 assert(holderRow.diplomaNumber === business.diplomaNumber && holderRow.studentCode === accounts.student.studentCode, "Holder thiếu dữ liệu nghiệp vụ hoặc sai chủ sở hữu");
 const twinHolder = await call("/api/issue/holder/certificates", { token: studentTwin });
 assert(twinHolder.status === 200 && Array.isArray(twinHolder.body) && !twinHolder.body.some((x) => x.id === id), "Student trùng họ tên nhìn thấy nhầm chứng thư");
+// Thu hồi hai bước: Maker đề nghị → Checker duyệt; mọi đường tắt phải bị chặn.
 const studentRevoke = await call(`/api/revoke/${id}`, { method: "POST", token: student, body: { reason: "RBAC test" } });
 const makerRevoke = await call(`/api/revoke/${id}`, { method: "POST", token: maker, body: { reason: "RBAC test" } });
 assert(studentRevoke.status === 403 && makerRevoke.status === 403, `RBAC revoke sai: student=${studentRevoke.status}, maker=${makerRevoke.status}`);
-const revoked = await call(`/api/revoke/${id}`, { method: "POST", token: checker, body: { reason: "Thu hồi trong kiểm thử E2E B12" } });
+const checkerWithoutRequest = await call(`/api/revoke/${id}`, { method: "POST", token: checker, body: { reason: "Không có đề nghị" } });
+assert(checkerWithoutRequest.status === 403, `Checker thu hồi khi chưa có đề nghị phải 403, nhận ${checkerWithoutRequest.status}`);
+const studentRequest = await call(`/api/revoke/${id}/request`, { method: "POST", token: student, body: { reason: "RBAC test" } });
+const otherMakerRequest = await call(`/api/revoke/${id}/request`, { method: "POST", token: otherMaker, body: { reason: "RBAC test" } });
+assert(studentRequest.status === 403 && otherMakerRequest.status === 403, `Đề nghị thu hồi sai quyền: student=${studentRequest.status}, otherMaker=${otherMakerRequest.status}`);
+const revokeRequest = await call(`/api/revoke/${id}/request`, { method: "POST", token: maker, body: { reason: "Đề nghị thu hồi trong kiểm thử E2E" } });
+assert(revokeRequest.status === 201 && revokeRequest.body?.status === "revocation_requested", `Maker đề nghị thu hồi lỗi ${revokeRequest.status}`);
+const duringRequest = await call("/api/verify", { method: "POST", body: { certificate } });
+assert(duringRequest.status === 200 && duringRequest.body?.status === "VALID", `Đang chờ duyệt thu hồi phải còn VALID, nhận ${duringRequest.body?.status}`);
+const rejectRevoke = await call(`/api/revoke/${id}/reject`, { method: "POST", token: checker, body: { reason: "Từ chối trong kiểm thử E2E" } });
+assert(rejectRevoke.status === 201 && rejectRevoke.body?.status === "issued", `Checker từ chối đề nghị lỗi ${rejectRevoke.status}`);
+const revokeRequest2 = await call(`/api/revoke/${id}/request`, { method: "POST", token: maker, body: { reason: "Đề nghị thu hồi lần hai trong kiểm thử E2E" } });
+assert(revokeRequest2.status === 201 && revokeRequest2.body?.status === "revocation_requested", `Maker đề nghị lại lỗi ${revokeRequest2.status}`);
+const revoked = await call(`/api/revoke/${id}`, { method: "POST", token: checker, body: {} });
 assert(revoked.status === 201 && revoked.body?.status === "revoked", `Checker thu hồi lỗi ${revoked.status}`);
 const revokeConfirmations = await confirmations(revoked.body.revocationTxid);
 assert(revokeConfirmations >= 1, `Giao dịch thu hồi chưa xác nhận: ${revokeConfirmations}`);
 const afterRevoke = await call("/api/verify", { method: "POST", body: { certificate } });
 assert(afterRevoke.status === 200 && afterRevoke.body?.status === "REVOKED", `Sau thu hồi không REVOKED: ${afterRevoke.body?.status}`);
+// Chính Verifier Service (bước checkRevokedStatus của cert-verifier-js) phải thấy chứng thư trong danh sách thu hồi.
+assert(afterRevoke.body?.certificateVerification?.status === "REVOKED" && afterRevoke.body?.revocationSource === "database", `Verifier Service chưa đối chiếu danh sách thu hồi: ${afterRevoke.body?.certificateVerification?.status}/${afterRevoke.body?.revocationSource}`);
 const revocationList = await call("/api/blockcerts/issuers/kma/revocation-list.json");
 const publicRevocation = revocationList.body.revokedAssertions.find((x) => x.id.includes(row.certUid));
 assert(revocationList.status === 200 && publicRevocation, "Revocation List chưa có chứng thư vừa thu hồi");
@@ -161,9 +180,9 @@ assert(publicRevocation.revocationReason === "Chứng thư đã bị thu hồi",
 const audit = await call("/api/audit", { token: checker });
 assert(audit.status === 200 && Array.isArray(audit.body), `Đọc audit lỗi ${audit.status}`);
 const related = audit.body.filter((x) => x.targetId === id);
-for (const action of ["request", "approve", "issue", "revoke"]) assert(related.some((x) => x.action === action), `Audit thiếu ${action}`);
-assert(related.find((x) => x.action === "request")?.actorRole === "maker", "Audit request sai role");
-for (const action of ["approve", "issue", "revoke"]) assert(related.find((x) => x.action === action)?.actorRole === "checker", `Audit ${action} sai role`);
+for (const action of ["request", "approve", "issue", "revoke_request", "revoke_reject", "revoke"]) assert(related.some((x) => x.action === action), `Audit thiếu ${action}`);
+for (const action of ["request", "revoke_request"]) assert(related.find((x) => x.action === action)?.actorRole === "maker", `Audit ${action} sai role`);
+for (const action of ["approve", "issue", "revoke_reject", "revoke"]) assert(related.find((x) => x.action === action)?.actorRole === "checker", `Audit ${action} sai role`);
 const db = new Client({ host: process.env.POSTGRES_HOST, port: Number(process.env.POSTGRES_PORT), database: process.env.POSTGRES_DB, user: process.env.POSTGRES_USER, password: process.env.POSTGRES_PASSWORD });
 await db.connect();
 let verificationLogs;
@@ -175,6 +194,23 @@ const serializedLogs = JSON.stringify(verificationLogs);
 for (const sensitive of [certificate.credentialSubject?.name, certificate.credentialSubject?.email, certificate.credentialSubject?.studentCode].filter(Boolean)) {
   assert(!serializedLogs.includes(String(sensitive)), `Verification log làm lộ dữ liệu cá nhân: ${sensitive}`);
 }
+// Mất bản ghi thu hồi trong CSDL (bị xóa hoặc khôi phục từ bản sao cũ): Verify vẫn phải REVOKED nhờ dấu trên chuỗi.
+const dbLoss = new Client({ host: process.env.POSTGRES_HOST, port: Number(process.env.POSTGRES_PORT), database: process.env.POSTGRES_DB, user: process.env.POSTGRES_USER, password: process.env.POSTGRES_PASSWORD });
+await dbLoss.connect();
+let afterDatabaseLoss;
+let listDuringDatabaseLoss;
+try {
+  await dbLoss.query(`update issued_certificates set status = 'issued', "revocationTxid" = null where id = $1`, [id]);
+  listDuringDatabaseLoss = await call("/api/blockcerts/issuers/kma/revocation-list.json");
+  afterDatabaseLoss = await call("/api/verify", { method: "POST", body: { certificate } });
+} finally {
+  await dbLoss.query(`update issued_certificates set status = 'revoked', "revocationTxid" = $2 where id = $1`, [id, revoked.body.revocationTxid]);
+  await dbLoss.end();
+}
+assert(afterDatabaseLoss.status === 200 && afterDatabaseLoss.body?.status === "REVOKED" && afterDatabaseLoss.body?.revocationSource === "chain" && afterDatabaseLoss.body?.revocationTxid === revoked.body.revocationTxid, `Mất bản ghi thu hồi trong CSDL phải vẫn REVOKED từ chuỗi, nhận ${afterDatabaseLoss.body?.status}/${afterDatabaseLoss.body?.revocationSource}`);
+const listedFromChain = listDuringDatabaseLoss.body?.revokedAssertions?.find((x) => x.id.includes(row.certUid));
+assert(listDuringDatabaseLoss.status === 200 && listedFromChain?.revocationTxid === revoked.body.revocationTxid, "Danh sách thu hồi công bố phải giữ chứng thư nhờ dấu trên chuỗi khi CSDL mất bản ghi");
+assert(afterDatabaseLoss.body?.certificateVerification?.status === "REVOKED", `Verifier Service phải REVOKED theo danh sách dựng từ sổ cái, nhận ${afterDatabaseLoss.body?.certificateVerification?.status}`);
 const certificateMode = fs.statSync(certPath).mode & 0o777;
 assert(certificateMode === 0o600, `Quyền tệp chứng thư phải 600, nhận ${certificateMode.toString(8)}`);
 const batchManifestPath = path.join(runtime, "project/backend/.batch-work", approved.body.batchId, "manifest.json");
@@ -190,8 +226,8 @@ const result = {
   completedAt: new Date().toISOString(),
   partialApproval: { requestBatchId: partialRequestBatchId, issuanceBatchIds: [partialFirstIssuance, partialSecondIssuance], distinct: true },
   issuance: { id, certUid: row.certUid, txid: row.txid, merkleRoot: row.merkleRoot, seconds: issueSeconds, confirmations: await confirmations(row.txid), profile: certificate.proof.verificationMethod },
-  rbac: { makerSelfApprove: makerApprove.status, otherMakerListVisible: otherMakerList.body.some((x) => x.id === id), otherMakerRead: otherMakerRead.status, otherMakerAuditVisible: otherMakerAudit.body.some((x) => x.targetId === id), studentRevoke: studentRevoke.status, makerRevoke: makerRevoke.status, checkerRevoke: revoked.status },
-  verification: { original: original.body.status, tampered, afterRevoke: afterRevoke.body.status },
+  rbac: { makerSelfApprove: makerApprove.status, otherMakerListVisible: otherMakerList.body.some((x) => x.id === id), otherMakerRead: otherMakerRead.status, otherMakerAuditVisible: otherMakerAudit.body.some((x) => x.targetId === id), studentRevoke: studentRevoke.status, makerRevoke: makerRevoke.status, checkerWithoutRequest: checkerWithoutRequest.status, studentRevokeRequest: studentRequest.status, otherMakerRevokeRequest: otherMakerRequest.status, makerRevokeRequest: revokeRequest.status, checkerReject: rejectRevoke.status, checkerRevoke: revoked.status },
+  verification: { original: original.body.status, tampered, duringRevocationRequest: duringRequest.body.status, afterRevoke: afterRevoke.body.status, afterRevokeVerifierStep: afterRevoke.body.certificateVerification?.status, afterDatabaseLoss: { status: afterDatabaseLoss.body.status, source: afterDatabaseLoss.body.revocationSource, txid: afterDatabaseLoss.body.revocationTxid, verifierStep: afterDatabaseLoss.body.certificateVerification?.status, listedFromChain: true } },
   revocation: { txid: revoked.body.revocationTxid, confirmations: revokeConfirmations, listed: true, publicReasonIsGeneric: true },
   holder: { visible: true, returnedCount: holder.body.length, sameNameIsolation: true, twinReturnedCount: twinHolder.body.length },
   privacy: { verificationLogsSanitized: true, certificateFileMode: certificateMode.toString(8) },

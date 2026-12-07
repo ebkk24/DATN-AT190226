@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -24,7 +25,14 @@ export class AuthService {
     return value?.trim().toUpperCase() || null;
   }
 
-  async register(dto: RegisterDto, createdBy: string) {
+  // Phân tách nhiệm vụ: Maker chỉ tạo tài khoản Student; Checker chỉ tạo tài khoản Maker/Checker.
+  async register(dto: RegisterDto, createdBy: string, creatorRole = 'checker') {
+    if (creatorRole === 'maker' && dto.role !== 'student') {
+      throw new ForbiddenException('Maker chỉ được tạo tài khoản sinh viên');
+    }
+    if (creatorRole === 'checker' && dto.role === 'student') {
+      throw new ForbiddenException('Hồ sơ sinh viên do Maker quản lý');
+    }
     const studentCode =
       dto.role === 'student'
         ? this.normalizeStudentCode(dto.studentCode)
@@ -59,7 +67,7 @@ export class AuthService {
     await this.audit.log({
       action: 'register',
       actor: createdBy,
-      actorRole: 'checker',
+      actorRole: creatorRole,
       targetId: user.id,
       detail: `${user.username}:${user.role}`,
     });

@@ -14,8 +14,15 @@ import {
   ApproveDto,
   BatchApproveDto,
   IssueRequestDto,
+  RegisterRecipientKeyDto,
   RejectDto,
 } from './issue.dto';
+import {
+  checkChallenge,
+  createChallenge,
+  regtestP2pkhAddress,
+  verifyChallengeSignature,
+} from './recipient-key';
 import { AuditService } from '../audit/audit.service';
 import { User } from '../auth/user.entity';
 import { IssuanceBatch } from './issuance-batch.entity';
@@ -49,6 +56,36 @@ export class IssuanceService {
     return student;
   }
 
+  // Danh sách tối thiểu để Maker chọn người học, không phải gõ tay mã sinh viên.
+  async listStudents() {
+    const students = await this.users.find({
+      where: { role: 'student' },
+      order: { studentCode: 'ASC' },
+    });
+    return students
+      .filter((s) => s.studentCode && s.recipientName)
+      .map((s) => ({
+        studentCode: s.studentCode,
+        recipientName: s.recipientName,
+        cohort: s.cohort ?? null,
+        hasRecipientKey: Boolean(s.recipientAddress),
+      }));
+  }
+
+  // Hồ sơ của chính người học, xác định bằng sub trong JWT.
+  async holderProfile(studentId: string) {
+    const user = await this.users.findOneByOrFail({ id: studentId });
+    return {
+      username: user.username,
+      studentCode: user.studentCode ?? null,
+      recipientName: user.recipientName ?? null,
+      dateOfBirth: user.dateOfBirth ?? null,
+      email: user.email ?? null,
+      cohort: user.cohort ?? null,
+      recipientAddress: user.recipientAddress ?? null,
+    };
+  }
+
   async studentProfile(studentCode: string) {
     const student = await this.studentByCode(studentCode);
     return {
@@ -57,7 +94,99 @@ export class IssuanceService {
       dateOfBirth: student.dateOfBirth ?? null,
       email: student.email ?? null,
       cohort: student.cohort ?? null,
+      recipientAddress: student.recipientAddress ?? null,
     };
+  }
+
+  // Ưu tiên địa chỉ người học đã tự đăng ký; chỉ nhận địa chỉ nhập tay khi người học chưa đăng ký.
+  private recipientAddressFor(dto: IssueRequestDto, student: User) {
+    const registered = student.recipientAddress;
+    if (registered) {
+      if (dto.pubkey && dto.pubkey !== registered) {
+        throw new BadRequestException(
+          `Địa chỉ nhận khác địa chỉ Student ${student.studentCode} đã đăng ký`,
+        );
+      }
+      return registered;
+    }
+    if (!dto.pubkey) {
+      throw new BadRequestException(
+        `Student ${student.studentCode} chưa đăng ký khóa nhận văn bằng; cần nhập địa chỉ nhận`,
+      );
+    }
+    return dto.pubkey;
+  }
+
+  private challengeSecret() {
+    // Khóa HMAC riêng cho chuỗi thử thách, dẫn xuất từ JWT_SECRET để không dùng lẫn mục đích.
+    return crypto
+      .createHmac('sha256', process.env.JWT_SECRET || '')
+      .update('recipient-key-challenge')
+      .digest('hex');
+  }
+
+  async recipientKey(studentId: string) {
+    const user = await this.users.findOneByOrFail({ id: studentId });
+    return {
+      address: user.recipientAddress ?? null,
+      registeredAt: user.recipientAddressRegisteredAt ?? null,
+    };
+  }
+
+  recipientKeyChallenge(studentId: string) {
+    return createChallenge(studentId, this.challengeSecret());
+  }
+
+  async registerRecipientKey(
+    studentId: string,
+    username: string,
+    dto: RegisterRecipientKeyDto,
+  ) {
+    const problem = checkChallenge(
+      dto.challenge,
+      dto.mac,
+      studentId,
+      this.challengeSecret(),
+    );
+    if (problem) throw new BadRequestException(problem);
+    if (
+      !verifyChallengeSignature(dto.publicKey, dto.challenge, dto.signature)
+    ) {
+      throw new BadRequestException('Chữ ký không khớp khóa công khai');
+    }
+    const address = regtestP2pkhAddress(dto.publicKey);
+    const owner = await this.users.findOne({
+      where: { recipientAddress: address },
+    });
+    if (owner && owner.id !== studentId) {
+      throw new ConflictException('Địa chỉ này đã được tài khoản khác đăng ký');
+    }
+    const registeredAt = new Date();
+    await this.users.update(studentId, {
+      recipientAddress: address,
+      recipientAddressRegisteredAt: registeredAt,
+    });
+    await this.audit.log({
+      action: 'register_key',
+      actor: username,
+      actorRole: 'student',
+      targetId: studentId,
+      detail: `address:${address}`,
+    });
+    return { address, registeredAt };
+  }
+
+  // Đề xuất số hiệu kế tiếp dạng KMA-<năm>-NNNN; tính duy nhất vẫn do bước lập phiếu kiểm tra.
+  async nextDiplomaNumber(year: number) {
+    const prefix = `KMA-${year}-`;
+    const rows: { diplomaNumber: string }[] = await this.repo.query(
+      `SELECT "diplomaNumber" FROM "issued_certificates" WHERE "diplomaNumber" ~ $1 ORDER BY "diplomaNumber" DESC LIMIT 1`,
+      [`^KMA-${year}-[0-9]{4}$`],
+    );
+    const last = rows[0]
+      ? Number(rows[0].diplomaNumber.slice(prefix.length))
+      : 0;
+    return { diplomaNumber: `${prefix}${String(last + 1).padStart(4, '0')}` };
   }
 
   private assertCompleteStudent(student: User) {
@@ -87,7 +216,7 @@ export class IssuanceService {
       studentDateOfBirth: student.dateOfBirth!,
       studentEmail: student.email!,
       cohort: student.cohort!,
-      pubkey: dto.pubkey,
+      pubkey: this.recipientAddressFor(dto, student),
       identity: dto.identity?.trim() || student.studentCode!,
       degreeName: dto.degreeName,
       major: dto.major,
@@ -388,7 +517,7 @@ export class IssuanceService {
     const rows = await this.repo.find({
       where: {
         studentId,
-        status: In(['issued', 'revoked'] as IssuanceStatus[]),
+        status: In(['issued', 'revocation_requested', 'revocation_pending', 'revocation_reconciliation_required', 'revoked'] as IssuanceStatus[]),
       },
       order: { createdAt: 'DESC' },
     });

@@ -3,19 +3,23 @@ import type { Role } from "../api";
 import Icon, { type IconName } from "../components/Icon";
 import Audit from "./Audit";
 import BatchMaker from "./BatchMaker";
+import DemoData from "./DemoData";
 import Checker from "./Checker";
 import Maker from "./Maker";
 import Overview from "./Overview";
 import Records from "./Records";
 import Users from "./Users";
 
-type Tab = "overview" | "maker" | "batch" | "checker" | "records" | "users" | "audit";
+type Tab = "overview" | "maker" | "batch" | "checker" | "records" | "users" | "audit" | "demo";
 type NavItem = { id: Tab; label: string; icon: IconName };
 
+// Maker: chuẩn bị dữ liệu (hồ sơ sinh viên, phiếu cấp, đề nghị thu hồi). Checker: phê duyệt và quản lý tài khoản nghiệp vụ.
 const makerTabs: NavItem[] = [
   { id: "overview", label: "Tổng quan", icon: "overview" },
+  { id: "users", label: "Hồ sơ sinh viên", icon: "users" },
   { id: "maker", label: "Lập phiếu", icon: "add" },
   { id: "batch", label: "Lập theo lô", icon: "batch" },
+  { id: "records", label: "Văn bằng", icon: "certificate" },
   { id: "audit", label: "Nhật ký", icon: "audit" },
 ];
 
@@ -23,8 +27,9 @@ const checkerTabs: NavItem[] = [
   { id: "overview", label: "Tổng quan", icon: "overview" },
   { id: "checker", label: "Phê duyệt", icon: "approve" },
   { id: "records", label: "Văn bằng", icon: "certificate" },
-  { id: "users", label: "Người dùng", icon: "users" },
+  { id: "users", label: "Tài khoản", icon: "users" },
   { id: "audit", label: "Nhật ký", icon: "audit" },
+  { id: "demo", label: "Dữ liệu demo", icon: "batch" },
 ];
 
 const roleLabels: Record<Role, string> = {
@@ -52,7 +57,7 @@ export default function AdminHome({
           <div className="brand-mark small-mark" aria-hidden="true">KMA</div>
           <div>
             <strong>Blockcerts</strong>
-            <span>Cổng quản trị</span>
+            <span>Cổng nghiệp vụ</span>
           </div>
         </div>
         <p className="nav-caption">KHÔNG GIAN LÀM VIỆC</p>
@@ -95,9 +100,10 @@ export default function AdminHome({
           {tab === "overview" && <Overview role={role} />}
           {tab === "maker" && role === "maker" && <Maker />}
           {tab === "batch" && role === "maker" && <BatchMaker />}
-          {tab === "checker" && role === "checker" && <Checker />}
-          {tab === "records" && role === "checker" && <Records />}
-          {tab === "users" && role === "checker" && <Users />}
+          {tab === "checker" && role === "checker" && <><Checker /><Records role="checker" preset="revocation_requested" /></>}
+          {tab === "records" && <Records role={role} />}
+          {tab === "users" && <Users role={role} />}
+          {tab === "demo" && role === "checker" && <DemoData />}
           {tab === "audit" && <Audit />}
         </main>
       </div>

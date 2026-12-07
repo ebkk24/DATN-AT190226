@@ -1,8 +1,11 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
@@ -17,6 +20,7 @@ import {
   BatchApproveDto,
   BatchIssueRequestDto,
   IssueRequestDto,
+  RegisterRecipientKeyDto,
   RejectDto,
 } from './issue.dto';
 
@@ -67,7 +71,7 @@ export class IssuanceController {
   @Roles('checker')
   @Post(':id/approve')
   approve(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApproveDto,
     @Req() req: Request,
   ) {
@@ -78,7 +82,11 @@ export class IssuanceController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('checker')
   @Post(':id/reject')
-  reject(@Param('id') id: string, @Body() dto: RejectDto, @Req() req: Request) {
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectDto,
+    @Req() req: Request,
+  ) {
     const u = req.user as AuthUser;
     return this.svc.reject(id, dto, u.username);
   }
@@ -92,6 +100,57 @@ export class IssuanceController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('student')
+  @Get('holder/profile')
+  holderProfile(@Req() req: Request) {
+    const u = req.user as AuthUser;
+    return this.svc.holderProfile(u.userId);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('student')
+  @Get('holder/recipient-key')
+  recipientKey(@Req() req: Request) {
+    const u = req.user as AuthUser;
+    return this.svc.recipientKey(u.userId);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('student')
+  @Post('holder/recipient-key/challenge')
+  recipientKeyChallenge(@Req() req: Request) {
+    const u = req.user as AuthUser;
+    return this.svc.recipientKeyChallenge(u.userId);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('student')
+  @Post('holder/recipient-key')
+  registerRecipientKey(
+    @Body() dto: RegisterRecipientKeyDto,
+    @Req() req: Request,
+  ) {
+    const u = req.user as AuthUser;
+    return this.svc.registerRecipientKey(u.userId, u.username, dto);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker')
+  @Get('next-diploma-number')
+  nextDiplomaNumber(@Query('year', ParseIntPipe) year: number) {
+    if (year < 2000 || year > 2100)
+      throw new BadRequestException('year không hợp lệ');
+    return this.svc.nextDiplomaNumber(year);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker')
+  @Get('students')
+  listStudents() {
+    return this.svc.listStudents();
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('maker')
   @Get('students/:studentCode')
   studentProfile(@Param('studentCode') studentCode: string) {
@@ -101,7 +160,7 @@ export class IssuanceController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('maker', 'checker')
   @Get(':id')
-  status(@Param('id') id: string, @Req() req: Request) {
+  status(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     const user = req.user as AuthUser;
     return this.svc.getStatus(id, user.username, user.role);
   }

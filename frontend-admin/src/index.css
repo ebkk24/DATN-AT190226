@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap");
-
 /* Các token này được đồng bộ với Cổng Sinh viên và Cổng Xác minh. */
 :root {
   font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
@@ -342,3 +340,42 @@ td strong { color: #28364a; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.field-hint { display: block; margin-top: 6px; font-size: .78rem; font-weight: 500; color: #116149; }
+.field-hint.warning { color: #9a5b00; }
+
+/* Chọn sinh viên khi lập phiếu theo lô */
+.student-picker { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #edf0f4; border-radius: 10px; max-height: 260px; overflow: auto; }
+.student-picker legend { padding: 0 6px; font-weight: 600; }
+.check-row { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.check-row input { width: auto; }
+
+/* Tìm và chọn sinh viên */
+.field-label { display: block; margin-bottom: 8px; font-weight: 600; font-size: .9rem; }
+.student-search { display: grid; gap: 8px; }
+.student-search-bar { display: grid; grid-template-columns: minmax(0, 1fr) 200px auto; gap: 10px; align-items: center; }
+.student-search-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; font-size: .82rem; color: var(--muted); }
+.student-search-actions { display: inline-flex; gap: 8px; align-items: center; }
+.student-results { display: grid; gap: 4px; max-height: 300px; overflow: auto; padding: 6px; border: 1px solid #edf0f4; border-radius: 10px; background: #fbfcfe; }
+.student-row { display: grid; grid-template-columns: auto 110px minmax(0, 1fr) 110px auto; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.student-row { grid-template-columns: 110px minmax(0, 1fr) 110px auto; }
+.student-row:hover { border-color: #c7d7f5; }
+.student-row.selected { border-color: #2f6fed; background: #eef4ff; }
+.student-row input { width: auto; }
+.student-empty { padding: 10px; }
+.key-chip { font-size: .72rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.key-chip.ok { color: #116149; background: #e7f6ee; }
+.key-chip.warn { color: #9a5b00; background: #fff4e0; }
+.table-search { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #edf0f4; }
+.table-search input { flex: 1 1 260px; }
+.table-search select { width: 160px; }
+.import-card { margin-bottom: 18px; }
+.import-head { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; }
+.import-head h3 { margin: 0 0 4px; }
+.import-errors { margin: 8px 0; padding-left: 20px; }
+.file-pick input { margin-top: 6px; }
+@media (max-width: 760px) { .student-search-bar { grid-template-columns: 1fr; } .student-row, button.student-row { grid-template-columns: auto 1fr; } .import-head { flex-direction: column; } }
+.import-head .button { white-space: nowrap; flex-shrink: 0; }
+
+/* Thu hồi hai bước */
+.action-pair { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.status-chip.revocation_requested { color: #9a5b00; background: #fff4e0; }

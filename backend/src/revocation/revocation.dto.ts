@@ -7,6 +7,12 @@ export class CheckRevocationDto {
   certUid: string;
 }
 
+export class RevocationRequestDto {
+  @IsString()
+  @Length(3, 1000, { message: 'Lý do thu hồi phải từ 3 đến 1000 ký tự' })
+  reason: string;
+}
+
 export class RevokeDto {
   @IsOptional()
   @IsString()

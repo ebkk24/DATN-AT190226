@@ -23,6 +23,12 @@ export default new DataSource({
   database: process.env.POSTGRES_DB || 'datn',
   synchronize: false,
   logging: false,
+  // Cột timestamp (không múi giờ) có mặc định now(); phiên PostgreSQL phải cùng múi giờ với tiến trình Node,
+  // nếu không node-postgres đọc giá trị UTC như giờ địa phương và lệch 7 giờ.
+  // Không đổi TZ của Node: entryHash của audit đã băm createdAt theo cách đọc hiện tại.
+  extra: {
+    options: `-c timezone=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+  },
   entities: [
     User,
     IssuedCertificate,

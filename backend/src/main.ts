@@ -49,17 +49,20 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Blockcerts DATN API')
-    .setDescription('API quản lý, phát hành, xác minh và thu hồi văn bằng số')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup(
-    'docs',
-    app,
-    SwaggerModule.createDocument(app, swaggerConfig),
-  );
+  // Tài liệu API không công khai mặc định; bật khi phát triển bằng SWAGGER_ENABLED=true.
+  if (process.env.SWAGGER_ENABLED === 'true') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Blockcerts DATN API')
+      .setDescription('API quản lý, phát hành, xác minh và thu hồi văn bằng số')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup(
+      'docs',
+      app,
+      SwaggerModule.createDocument(app, swaggerConfig),
+    );
+  }
 
   const port = Number(process.env.PORT || 4000);
   const host = process.env.HOST || '127.0.0.1';

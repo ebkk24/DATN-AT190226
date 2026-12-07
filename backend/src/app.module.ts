@@ -14,6 +14,7 @@ import { AdminModule } from './admin/admin.module';
 import { IssuanceModule } from './issuance/issuance.module';
 import { HealthController } from './health.controller';
 import { IssuerModule } from './issuer/issuer.module';
+import { DemoModule } from './demo/demo.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { IssuerModule } from './issuer/issuer.module';
     AuditModule,
     AdminModule,
     IssuerModule,
+    DemoModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -3,5 +3,174 @@
   "id": "http://100.105.56.19:8088/api/blockcerts/issuers/kma/revocation-list.json",
   "type": "RevocationList",
   "issuer": "http://100.105.56.19:8088/api/blockcerts/issuers/kma/profile.json",
-  "revokedAssertions": []
+  "revokedAssertions": [
+    {
+      "id": "urn:uuid:a4a14ac8-8357-4492-9c7f-725b11bf879e",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-12-07T01:24:32.127Z",
+      "revocationTxid": "2c9352b4aaea737a5096870e0c81662e856a86add8e4fdab5259cf75406f8865"
+    },
+    {
+      "id": "urn:uuid:39e09474-0572-4197-a7f4-f2114fcb7ba2",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-12-01T06:31:06.670Z",
+      "revocationTxid": "4d45d74dd8e16314ff1dd67dae4414ba825f81e45ecf2bd1acd395e11000342a"
+    },
+    {
+      "id": "urn:uuid:b2bfc5fe-9294-43ac-8252-ce7cdf8f0d03",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-12-01T02:41:11.000Z",
+      "revocationTxid": "be56d9b4551f43a95f12cf74e79b598b700e2a500da89c3e4186ddd99766ca67"
+    },
+    {
+      "id": "urn:uuid:6aa75ac0-0aa2-4fed-8aab-5dfddae80699",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T07:07:44.000Z",
+      "revocationTxid": "a61a386e7361fe03ea12c004d7daad9f10b37a4d1e7563aa97334e2808836d68"
+    },
+    {
+      "id": "urn:uuid:9e1a435c-5729-413c-afe7-2d4ee32983ff",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T06:32:17.000Z",
+      "revocationTxid": "7a5c1ae8ac9ee5592473292f80e4e92077fabd0d4dad4371b1b877f11cceccf6"
+    },
+    {
+      "id": "urn:uuid:214098f3-4ffb-444e-8abe-d99d6e75c701",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T04:30:45.000Z",
+      "revocationTxid": "7daf677c3635508eef6b0ab061a1c68ea0eefb0ef28ce8e710c1b665aa5b66f1"
+    },
+    {
+      "id": "urn:uuid:0e6a22b4-10d5-469e-9159-98971347b93d",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T03:45:05.000Z",
+      "revocationTxid": "b43c764b51aa5ac89c707dab3d72e3baf99d8b3515cffda53dc13810837b79e0"
+    },
+    {
+      "id": "urn:uuid:4af92467-2c47-43ad-8be7-000396483464",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T03:05:21.000Z",
+      "revocationTxid": "23403c8d9bff47a9285c1881578a9d0cfe68e3763a21c80e70115a7a2c92475a"
+    },
+    {
+      "id": "urn:uuid:3a6d5ce1-ad0d-44e4-867c-c207c3f63b16",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-25T03:05:21.000Z",
+      "revocationTxid": "d22982ba24268b388180c8f67931b5688bab72f9f713298453d642cc949d2c9f"
+    },
+    {
+      "id": "urn:uuid:f5045894-9285-491f-9360-cba37f2d32e2",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-13T06:40:56.000Z",
+      "revocationTxid": "d684348175b6c28bb626216da49cc49232513f3c3228d93f28309b2f9be156d8"
+    },
+    {
+      "id": "urn:uuid:f76318ea-512d-4b26-98be-3c9b0a38786c",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-13T06:40:56.000Z",
+      "revocationTxid": "c56eb010d2b0bfa7fe99446febdfa9416d5c2a294b57adf85f351a677ff6f44d"
+    },
+    {
+      "id": "urn:uuid:53937aff-594f-4da3-99a7-c530d190c17c",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-11-13T06:40:56.000Z",
+      "revocationTxid": "6bde6081b3615b83a957103003437225fbc3bf8ec57efe1951067f071bdc37ff"
+    },
+    {
+      "id": "urn:uuid:7fb62a34-6a1a-422a-a70e-5261050604de",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T08:27:50.000Z",
+      "revocationTxid": "fd6e0f345e0100baa57d5cc933b3a66d70677e6c7923dd81356ca9afa904656f"
+    },
+    {
+      "id": "urn:uuid:bc144d2d-2dc6-4dd4-ba59-03b56256ba9c",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T07:31:40.000Z",
+      "revocationTxid": "e9139fd06733555c02a73e5c27093b22c226ab2ff1f1ab7e52fc6f5d3c4df6f7"
+    },
+    {
+      "id": "urn:uuid:3749f599-46d2-44f0-839a-cde63695e0b9",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T07:31:01.000Z",
+      "revocationTxid": "faa8475a6c8bdb49a08aacaadc3649dc8ffb5478b3dc457a6a7e48f7d568f44f"
+    },
+    {
+      "id": "urn:uuid:6a1578ec-f3a2-4fe8-a82c-5160d8265b9e",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T07:25:29.000Z",
+      "revocationTxid": "e63dd09d5fb675dcd687dac5278dec68101066eaea2002f6e8a62faf50f465f9"
+    },
+    {
+      "id": "urn:uuid:0b9b469a-d695-4abc-aa79-c34cf25105ec",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T01:46:38.000Z",
+      "revocationTxid": "e30509406db61ab6aa877ced58933c68e50e7549777eeb8d6eff4d679c9f8548"
+    },
+    {
+      "id": "urn:uuid:58a0954c-e2d0-4dab-8603-b11d07fa95d0",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T01:01:36.000Z",
+      "revocationTxid": "3d37b399276622fee47942558120a36bb318f72611d16c1dd85305f66a0a4b3f"
+    },
+    {
+      "id": "urn:uuid:ffb52a46-e0cf-4ce2-86fa-25469dcd8ceb",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T00:59:17.000Z",
+      "revocationTxid": "2a1774f0cf486cca13082dd478aee2cf2b0b65d9451a85c944a90eb6691411a7"
+    },
+    {
+      "id": "urn:uuid:37690959-a602-4c12-9aa2-9b329331e0d6",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T00:44:29.000Z",
+      "revocationTxid": "f10181f08d7e3e6ea63d786122071081427982d55ddea72cadd43505067ed52e"
+    },
+    {
+      "id": "urn:uuid:3e10ba7f-1432-44a6-acf7-961f8f95e3a0",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-21T00:42:09.000Z",
+      "revocationTxid": "451c3a375b43ffe4ce49285e4b94ee07051dce56c7c281355c1e657bb32462c2"
+    },
+    {
+      "id": "urn:uuid:117e9303-16a1-4162-952f-7c4f503a4377",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T13:49:28.000Z",
+      "revocationTxid": "f881bc6c353484d06a823a1bffe666fa72de60ea092625a0c3b126d7ea4763b4"
+    },
+    {
+      "id": "urn:uuid:8c18e9f1-09c1-4f92-8c8e-3c6cc96a3b94",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T13:44:31.000Z",
+      "revocationTxid": "1f78efcef73736d79531868d38bf00c9ac6f178ad0cb766c1ece4da751a7b1b6"
+    },
+    {
+      "id": "urn:uuid:d1210fb1-47cb-442f-ba84-2ee77f49ed0d",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T13:26:01.000Z",
+      "revocationTxid": "a9cbda3ec0637c3c5fda587f9d435454d102caed2cc43c837a700b669e72c210"
+    },
+    {
+      "id": "urn:uuid:b7a1ccf1-55f6-46db-8c3c-cd85a8ba652c",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T13:21:43.000Z",
+      "revocationTxid": "c5558fb3b44529d13228a410a28f439cfc35caaed8098b6b4f07d518919a0078"
+    },
+    {
+      "id": "urn:uuid:8ab9ea4c-068d-41da-af6c-c6efd23cda26",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T12:36:51.000Z",
+      "revocationTxid": "2d8de678248ac74045c82eb364f341ae1cfeb3e539a7a51e27a13e8bcb3bd70d"
+    },
+    {
+      "id": "urn:uuid:95b093cf-27fb-49a4-be7a-7c4c0fec5115",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T12:35:14.000Z",
+      "revocationTxid": "f5f9c79a6152a29b0477e2b0350f2068c4718b7541a1acfa73c3903bb0da6857"
+    },
+    {
+      "id": "urn:uuid:6182bab8-f897-4460-a81b-9c2b98dc359f",
+      "revocationReason": "Chứng thư đã bị thu hồi",
+      "revokedAt": "2026-09-20T11:58:42.000Z",
+      "revocationTxid": "d6b6904eb76160a6cdc8a7cd08e42b0e962ebe66a55147923f730b5ce1bd0d3e"
+    }
+  ]
 }

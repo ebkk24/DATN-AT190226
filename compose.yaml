@@ -54,6 +54,8 @@ services:
     image: bitcoin/bitcoin:31.1
     container_name: datn-bitcoin-core
     restart: unless-stopped
+    # Cho bitcoind đủ thời gian ghi chainstate và mempool khi máy tắt; mặc định 10 giây từng làm chuỗi lùi khối.
+    stop_grace_period: 60s
     environment:
       BITCOIN_RPC_USER: ${BITCOIN_RPC_USER}
       BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD}

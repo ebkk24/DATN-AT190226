@@ -90,7 +90,7 @@ describe('AuditService hash chain', () => {
     };
     const service = new AuditService({} as any, dataSource as any);
     await service.log({
-      action: 'LOGIN_SUCCESS',
+      action: 'login',
       actor: 'maker1',
       actorRole: 'maker',
     });

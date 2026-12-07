@@ -6,6 +6,7 @@ const statusLabel: Record<IssuanceStatus, string> = {
   queued: "Trong hàng đợi",
   processing: "Đang phát hành",
   issued: "Đã cấp",
+  revocation_requested: "Chờ duyệt thu hồi",
   revocation_pending: "Đang chuẩn bị thu hồi",
   revocation_reconciliation_required: "Đang đối soát thu hồi",
   revoked: "Đã thu hồi",

@@ -83,7 +83,7 @@ describe('IssuanceService student identity mapping', () => {
 
   it('từ chối hồ sơ Student chưa đủ dữ liệu bắt buộc', async () => {
     const { service, users } = setup();
-    users.findOne.mockResolvedValue({ ...student, email: null });
+    users.findOne.mockResolvedValue({ ...student, email: null as unknown as string });
     await expect(
       service.request(
         {

@@ -11,6 +11,7 @@ export type IssuanceStatus =
   | "queued"
   | "processing"
   | "issued"
+  | "revocation_requested"
   | "revocation_pending"
   | "revocation_reconciliation_required"
   | "revoked"
@@ -45,6 +46,8 @@ export type CertificateRecord = {
   revocationTxid?: string | null;
   revokedBy?: string | null;
   revokeReason?: string | null;
+  revocationRequestedBy?: string | null;
+  revocationRequestedAt?: string | null;
   createdAt: string;
   errorMessage?: string | null;
 };
@@ -78,11 +81,39 @@ export type StudentProfile = {
   dateOfBirth: string | null;
   email: string | null;
   cohort: string | null;
+  recipientAddress: string | null;
 };
+
+export type StudentListItem = {
+  studentCode: string;
+  recipientName: string;
+  cohort: string | null;
+  hasRecipientKey: boolean;
+};
+
+export type ImportResult = {
+  dryRun: boolean;
+  total: number;
+  valid: number;
+  skipped: { row: number; studentCode: string; reason: string }[];
+  errors: { row: number; message: string }[];
+  created: { username: string; studentCode: string; recipientName: string; initialPassword: string }[];
+};
+
+export type DemoStatus = {
+  enabled: boolean;
+  phrase: string;
+  certificates: number;
+  batches: number;
+  verificationLogs: number;
+};
+
+// Phiên lưu theo từng tab: mở Maker và Checker ở hai tab không ghi đè token của nhau.
+export const session = window.sessionStorage;
 
 export type RecipientInput = {
   studentCode: string;
-  pubkey: string;
+  pubkey?: string;
   degreeName: string;
   major: "An Toàn Thông Tin";
   educationLevel: "Đại học" | "Thạc sĩ" | "Tiến sĩ";
@@ -94,7 +125,7 @@ export type RecipientInput = {
 };
 
 function token() {
-  return localStorage.getItem("token");
+  return session.getItem("token");
 }
 
 export async function login(
@@ -137,6 +168,9 @@ async function authFetch<T>(
     const message = Array.isArray(payload?.message)
       ? payload.message.join("; ")
       : payload?.message;
+    if (response.status === 403) {
+      throw new Error(`${message || "Không có quyền"} — tài khoản đang đăng nhập không có quyền với chức năng này; hãy đăng xuất rồi đăng nhập đúng vai trò.`);
+    }
     throw new Error(message || `Máy chủ trả lỗi ${response.status}`);
   }
   return payload as T;
@@ -162,6 +196,9 @@ export const api = {
       ids: string[];
       batchId: string;
     }>("/api/issue/batch/request", jsonOptions("POST", { recipients })),
+
+  nextDiplomaNumber: (year: number) =>
+    authFetch<{ diplomaNumber: string }>(`/api/issue/next-diploma-number?year=${year}`),
 
   studentProfile: (studentCode: string) =>
     authFetch<StudentProfile>(`/api/issue/students/${encodeURIComponent(studentCode.trim().toUpperCase())}`),
@@ -199,6 +236,12 @@ export const api = {
       revocationTxid: string;
     }>(`/api/revoke/${id}`, jsonOptions("POST", { reason })),
 
+  requestRevocation: (id: string, reason: string) =>
+    authFetch<{ id: string; status: string }>(`/api/revoke/${id}/request`, jsonOptions("POST", { reason })),
+
+  rejectRevocation: (id: string, reason: string) =>
+    authFetch<{ id: string; status: string }>(`/api/revoke/${id}/reject`, jsonOptions("POST", { reason })),
+
   listUsers: () => authFetch<UserRecord[]>("/api/admin/users"),
 
   createUser: (user: {
@@ -224,18 +267,31 @@ export const api = {
   }) => authFetch<UserRecord>(`/api/admin/users/${id}/student-profile`, jsonOptions("PATCH", profile)),
 
   listAudit: () => authFetch<AuditRecord[]>("/api/audit"),
+
+  listStudents: () => authFetch<StudentListItem[]>("/api/issue/students"),
+
+  importStudents: (students: Record<string, unknown>[], dryRun: boolean) =>
+    authFetch<ImportResult>("/api/admin/users/import", jsonOptions("POST", { students, dryRun })),
+
+  demoStatus: () => authFetch<DemoStatus>("/api/admin/demo/status"),
+
+  demoReset: (confirm: string) =>
+    authFetch<{ ok: boolean; removed: Record<string, number> }>(
+      "/api/admin/demo/reset",
+      jsonOptions("POST", { confirm }),
+    ),
 };
 
 export function logout() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("role");
-  localStorage.removeItem("username");
+  session.removeItem("token");
+  session.removeItem("role");
+  session.removeItem("username");
 }
 
 export function getRole() {
-  return localStorage.getItem("role") as Role | null;
+  return session.getItem("role") as Role | null;
 }
 
 export function getUsername() {
-  return localStorage.getItem("username");
+  return session.getItem("username");
 }

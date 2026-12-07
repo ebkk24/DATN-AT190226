@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { myCerts, type HolderCertificate } from "../api";
+import { getProfile, myCerts, type HolderCertificate, type HolderProfile } from "../api";
 import Icon from "../components/Icon";
+import RecipientKeyCard from "./RecipientKeyCard";
 
 const statusLabels: Record<string, string> = {
   issued: "Đã phát hành",
+  revocation_requested: "Đã phát hành",
   revoked: "Đã thu hồi",
 };
 
@@ -22,6 +24,7 @@ export default function Holder({ username, onLogout }: { username: string; onLog
   const [certificates, setCertificates] = useState<HolderCertificate[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<HolderProfile | null>(null);
 
   async function load() {
     setLoading(true);
@@ -38,6 +41,7 @@ export default function Holder({ username, onLogout }: { username: string; onLog
   useEffect(() => {
     // oxlint-disable-next-line react-hooks/set-state-in-effect -- Nạp danh sách văn bằng lần đầu sau khi màn hình được gắn.
     void load();
+    getProfile().then(setProfile).catch(() => setProfile(null));
   }, []);
 
   function download(certificate: HolderCertificate) {
@@ -59,7 +63,7 @@ export default function Holder({ username, onLogout }: { username: string; onLog
             <div><strong>HỆ THỐNG VĂN BẰNG SỐ</strong><span>Cổng sinh viên</span></div>
           </div>
           <div className="header-account">
-            <div className="user-chip"><span className="avatar">{username.charAt(0).toUpperCase()}</span><span><small>Tài khoản</small><strong>{username}</strong></span></div>
+            <div className="user-chip"><span className="avatar">{username.charAt(0).toUpperCase()}</span><span><small>{profile?.studentCode || "Tài khoản"}</small><strong>{profile?.recipientName || username}</strong></span></div>
             <button className="button secondary logout-button" onClick={onLogout} type="button"><Icon name="logout" /> Đăng xuất</button>
           </div>
         </div>
@@ -71,13 +75,24 @@ export default function Holder({ username, onLogout }: { username: string; onLog
           <span className="live-badge"><i /> Đồng bộ trực tiếp</span>
         </section>
 
+        <section className="profile-card card" aria-label="Hồ sơ sinh viên">
+          <div><span className="muted">Họ và tên</span><strong>{profile?.recipientName || "Chưa cập nhật"}</strong></div>
+          <div><span className="muted">Mã sinh viên</span><strong>{profile?.studentCode || "Chưa cập nhật"}</strong></div>
+          <div><span className="muted">Ngày sinh</span><strong>{profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : "Chưa cập nhật"}</strong></div>
+          <div><span className="muted">Niên khóa</span><strong>{profile?.cohort || "Chưa cập nhật"}</strong></div>
+          <div><span className="muted">Email</span><strong>{profile?.email || "Chưa cập nhật"}</strong></div>
+          <div><span className="muted">Tài khoản</span><strong>{username}</strong></div>
+        </section>
+
         <section className="summary-card card">
           <div className="summary-icon"><Icon name="certificate" size={28} /></div>
           <div><span className="muted">Văn bằng đã nhận</span><strong>{loading ? "—" : certificates.length}</strong></div>
           <div className="summary-divider" />
-          <div className="summary-assurance"><Icon name="chain" /><span><strong>Bằng chứng blockchain</strong><small>Mỗi chứng thư có mã định danh và giao dịch neo riêng</small></span></div>
+          <div className="summary-assurance"><Icon name="chain" /><span><strong>Bằng chứng blockchain</strong><small>Mỗi chứng thư có mã định danh riêng và Merkle proof trỏ tới giao dịch neo của lô</small></span></div>
           <button aria-label="Làm mới danh sách" className="icon-button" disabled={loading} onClick={() => void load()} title="Làm mới" type="button"><Icon name="refresh" /></button>
         </section>
+
+        <RecipientKeyCard username={username} />
 
         {error && <div className="alert error" role="alert">{error}</div>}
         {loading && (

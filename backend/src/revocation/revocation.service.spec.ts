@@ -28,7 +28,8 @@ function makeHarness(rowOverrides: Record<string, unknown> = {}) {
   const row: any = {
     id: '10000000-0000-4000-8000-000000000001',
     certUid: CERT_UID,
-    status: 'issued',
+    status: 'revocation_requested',
+    revocationRequestedBy: 'maker1',
     revocationAttemptCount: 0,
     ...rowOverrides,
   };
@@ -134,6 +135,24 @@ describe('RevocationService checkpoint/idempotency', () => {
       rmSync(h.root, { recursive: true, force: true });
     },
   );
+
+  it('từ chối duyệt khi chưa có đề nghị thu hồi của Maker', async () => {
+    const h = makeHarness({ status: 'issued', revocationRequestedBy: null });
+    (global as any).fetch = jest.fn();
+    await expect(h.service.revoke(h.row.id, 'x', 'checker1')).rejects.toThrow('Cần có đề nghị thu hồi');
+    expect(h.manager.save).not.toHaveBeenCalled();
+    expect((global as any).fetch).not.toHaveBeenCalled();
+    rmSync(h.root, { recursive: true, force: true });
+  });
+
+  it('người đề nghị không được tự duyệt thu hồi', async () => {
+    const h = makeHarness({ revocationRequestedBy: 'checker1' });
+    (global as any).fetch = jest.fn();
+    await expect(h.service.revoke(h.row.id, 'x', 'checker1')).rejects.toThrow('không được tự duyệt');
+    expect(h.row.status).toBe('revocation_requested');
+    expect((global as any).fetch).not.toHaveBeenCalled();
+    rmSync(h.root, { recursive: true, force: true });
+  });
 
   it('trả kết quả cũ khi chứng thư đã thu hồi, không gọi Bitcoin RPC', async () => {
     const h = makeHarness({ status: 'revoked', revocationTxid: TXID });

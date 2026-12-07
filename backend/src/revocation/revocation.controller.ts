@@ -10,7 +10,11 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { Roles, RolesGuard } from '../auth/roles.guard';
-import { CheckRevocationDto, RevokeDto } from './revocation.dto';
+import {
+  CheckRevocationDto,
+  RevocationRequestDto,
+  RevokeDto,
+} from './revocation.dto';
 import { RevocationService } from './revocation.service';
 
 type AuthUser = { userId: string; username: string; role: string };
@@ -25,6 +29,33 @@ export class RevocationController {
     return this.svc.isRevoked(dto.certUid);
   }
 
+  // Bước 1: Maker đề nghị thu hồi.
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker')
+  @Post(':id/request')
+  request(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: RevocationRequestDto,
+    @Req() req: Request,
+  ) {
+    const user = req.user as AuthUser;
+    return this.svc.requestRevocation(id, dto.reason, user.username);
+  }
+
+  // Checker từ chối đề nghị thu hồi.
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('checker')
+  @Post(':id/reject')
+  reject(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: RevokeDto,
+    @Req() req: Request,
+  ) {
+    const user = req.user as AuthUser;
+    return this.svc.rejectRevocation(id, dto.reason || '', user.username);
+  }
+
+  // Bước 2: Checker duyệt đề nghị và ghi giao dịch REVOKE lên chuỗi.
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('checker')
   @Post(':id')

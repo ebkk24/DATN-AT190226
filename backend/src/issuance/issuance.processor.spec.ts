@@ -7,6 +7,9 @@ jest.mock('jsonld-signatures-merkleproof2019', () => ({
   LDMerkleProof2019: { decodeMerkleProof2019: jest.fn() },
 }));
 
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { IssuanceProcessor } from './issuance.processor';
 
 const checkpoint = {
@@ -103,5 +106,67 @@ describe('IssuanceProcessor idempotency', () => {
     await expect(processor.ensureExactTransaction(checkpoint)).rejects.toThrow(
       'OP_RETURN không khớp',
     );
+  });
+
+  it('hồ sơ thiếu pubkey đưa lô về failed và ghi lastError thay vì để treo ở queued', async () => {
+    const { processor } = setup();
+    processor.batches = {
+      findOneByOrFail: jest
+        .fn()
+        .mockResolvedValue({ certificateIds: ['id-1'], status: 'queued' }),
+      update: jest.fn(),
+    };
+    processor.repo = {
+      find: jest.fn().mockResolvedValue([
+        {
+          id: 'id-1',
+          issuanceBatchId: 'batch-1',
+          status: 'queued',
+          pubkey: null,
+        },
+      ]),
+      save: jest.fn(),
+    };
+    await expect(processor.processBatch(['id-1'], 'batch-1')).rejects.toThrow(
+      'thiếu địa chỉ nhận',
+    );
+    expect(processor.batches.update).toHaveBeenCalledWith('batch-1', {
+      status: 'failed',
+      lastError: 'Có hồ sơ thiếu địa chỉ nhận (pubkey)',
+    });
+    expect(processor.repo.save).not.toHaveBeenCalled();
+  });
+
+  it('lỗi khi chuẩn bị thư mục làm việc đưa lô và hồ sơ về failed', async () => {
+    const { processor } = setup();
+    const rows = [
+      {
+        id: 'id-1',
+        issuanceBatchId: 'batch-1',
+        status: 'queued',
+        pubkey: 'mxyz',
+      },
+    ];
+    processor.batches = {
+      findOneByOrFail: jest
+        .fn()
+        .mockResolvedValue({ certificateIds: ['id-1'], status: 'queued' }),
+      update: jest.fn(),
+    };
+    processor.repo = {
+      find: jest.fn().mockResolvedValue(rows),
+      save: jest.fn(),
+    };
+    // Gốc dự án là một tệp thường nên mkdirSync báo ENOTDIR ngay ở bước chuẩn bị.
+    const notADirectory = path.join(os.tmpdir(), `datn-not-dir-${process.pid}`);
+    fs.writeFileSync(notADirectory, '');
+    jest.spyOn(processor, 'projectRoot').mockReturnValue(notADirectory);
+    await expect(processor.processBatch(['id-1'], 'batch-1')).rejects.toThrow();
+    expect(processor.batches.update).toHaveBeenLastCalledWith(
+      'batch-1',
+      expect.objectContaining({ status: 'failed' }),
+    );
+    expect(rows[0].status).toBe('failed');
+    fs.rmSync(notADirectory, { force: true });
   });
 });

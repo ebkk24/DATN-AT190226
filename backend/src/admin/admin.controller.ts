@@ -4,6 +4,7 @@ import {
   Post,
   Patch,
   Param,
+  ParseUUIDPipe,
   Body,
   UseGuards,
   Req,
@@ -12,11 +13,16 @@ import { AuthGuard } from '@nestjs/passport';
 import { Roles, RolesGuard } from '../auth/roles.guard';
 import type { Request } from 'express';
 import { AdminService } from './admin.service';
-import { RegisterDto, UpdateStudentProfileDto } from '../auth/auth.dto';
+import {
+  ImportStudentsDto,
+  RegisterDto,
+  UpdateStudentProfileDto,
+} from '../auth/auth.dto';
 import { AuthService } from '../auth/auth.service';
 
 type AuthUser = { userId: string; username: string; role: string };
 
+// Phân tách nhiệm vụ: Maker quản lý hồ sơ sinh viên; Checker quản lý tài khoản Maker/Checker.
 @Controller('api/admin')
 export class AdminController {
   constructor(
@@ -24,31 +30,40 @@ export class AdminController {
     private readonly auth: AuthService,
   ) {}
 
-  // Chi Checker (hoac admin tong the) moi quan ly nguoi dung
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('checker')
+  @Roles('maker', 'checker')
   @Get('users')
-  list() {
-    return this.svc.list();
+  list(@Req() req: Request) {
+    const user = req.user as AuthUser;
+    return this.svc.list(user.role);
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('checker')
+  @Roles('maker')
   @Patch('users/:id/student-profile')
   updateStudent(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateStudentProfileDto,
     @Req() req: Request,
   ) {
     const user = req.user as AuthUser;
-    return this.svc.updateStudentProfile(id, dto, user.username);
+    return this.svc.updateStudentProfile(id, dto, user.username, user.role);
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('checker')
+  @Roles('maker')
+  @Post('users/import')
+  importStudents(@Body() dto: ImportStudentsDto, @Req() req: Request) {
+    const user = req.user as AuthUser;
+    return this.svc.importStudents(dto.students, Boolean(dto.dryRun), user.username, user.role);
+  }
+
+  // Maker tạo được Student; Checker tạo được Maker/Checker (kiểm tra trong AuthService.register).
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker', 'checker')
   @Post('users')
   create(@Body() dto: RegisterDto, @Req() req: Request) {
     const user = req.user as AuthUser;
-    return this.auth.register(dto, user.username);
+    return this.auth.register(dto, user.username, user.role);
   }
 }

@@ -15,7 +15,11 @@ export type AuditAction =
   | 'revoke'
   | 'verify'
   | 'repair'
-  | 'update_profile';
+  | 'update_profile'
+  | 'register_key'
+  | 'demo_reset'
+  | 'revoke_request'
+  | 'revoke_reject';
 
 @Entity('audit_logs')
 export class AuditLog {

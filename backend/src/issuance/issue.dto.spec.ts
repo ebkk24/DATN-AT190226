@@ -43,7 +43,12 @@ describe('IssueRequestDto', () => {
     });
     const properties = (await validate(invalid)).map((error) => error.property);
     expect(properties).toEqual(
-      expect.arrayContaining(['educationLevel', 'graduationRank', 'issueDate', 'trainingMode']),
+      expect.arrayContaining([
+        'educationLevel',
+        'graduationRank',
+        'issueDate',
+        'trainingMode',
+      ]),
     );
   });
 
@@ -55,10 +60,15 @@ describe('IssueRequestDto', () => {
     const properties = (await validate(invalid)).map((error) => error.property);
     expect(properties).toEqual(
       expect.arrayContaining([
-        'degreeName', 'major', 'educationLevel', 'graduationRank',
-        'graduationYear', 'issueDate', 'diplomaNumber', 'trainingMode',
+        'degreeName',
+        'major',
+        'educationLevel',
+        'graduationRank',
+        'graduationYear',
+        'issueDate',
+        'diplomaNumber',
+        'trainingMode',
       ]),
     );
   });
-
 });

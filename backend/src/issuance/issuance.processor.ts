@@ -284,11 +284,23 @@ export class IssuanceProcessor extends WorkerHost {
     });
   }
 
+  // Lỗi dữ liệu phát hiện trước khi xử lý: retry không tự khắc phục được, nên ghi lý do để Checker thấy.
+  private async failBeforeStart(batchId: string, message: string) {
+    await this.batches.update(batchId, {
+      status: 'failed',
+      lastError: message,
+    });
+    return new Error(message);
+  }
+
   private async processBatch(ids: string[], batchId: string) {
     let batch = await this.batches.findOneByOrFail({ batchId });
     const expectedIds = [...batch.certificateIds].sort();
     if (expectedIds.join(',') !== [...ids].sort().join(',')) {
-      throw new Error('Payload job không khớp certificateIds đã checkpoint');
+      throw await this.failBeforeStart(
+        batchId,
+        'Payload job không khớp certificateIds đã checkpoint',
+      );
     }
     if (batch.status === 'completed') {
       return { batchId, status: 'completed', txid: batch.anchorTxid };
@@ -296,20 +308,27 @@ export class IssuanceProcessor extends WorkerHost {
 
     const rows = await this.repo.find({ where: { id: In(ids) } });
     if (rows.length !== ids.length)
-      throw new Error('Có hồ sơ trong batch không tồn tại');
+      throw await this.failBeforeStart(
+        batchId,
+        'Có hồ sơ trong batch không tồn tại',
+      );
     if (rows.some((row) => row.issuanceBatchId !== batchId)) {
-      throw new Error('Có hồ sơ không thuộc batch');
+      throw await this.failBeforeStart(batchId, 'Có hồ sơ không thuộc batch');
     }
     const invalid = rows.filter(
       (row) => !['queued', 'processing', 'failed'].includes(row.status),
     );
     if (invalid.length) {
-      throw new Error(
+      throw await this.failBeforeStart(
+        batchId,
         `Có ${invalid.length} hồ sơ ở trạng thái không thể retry`,
       );
     }
     if (rows.some((row) => !row.pubkey)) {
-      throw new Error('Có hồ sơ thiếu địa chỉ nhận (pubkey)');
+      throw await this.failBeforeStart(
+        batchId,
+        'Có hồ sơ thiếu địa chỉ nhận (pubkey)',
+      );
     }
 
     await this.batches.update(batchId, {
@@ -340,72 +359,73 @@ export class IssuanceProcessor extends WorkerHost {
       'cert-issuer',
       'blockchain_certificates',
     );
-    for (const dir of [
-      batchRoot,
-      unsignedDir,
-      signedDir,
-      blockchainDir,
-      issuerWorkDir,
-      checkpointDir,
-      globalBlockchainDir,
-    ]) {
-      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      fs.chmodSync(dir, 0o700);
-    }
-
-    const nonceToRow = new Map<string, IssuedCertificate>();
-    const rosterLines = [
-      'name,pubkey,identity,recipient_name,student_code,date_of_birth,email,cohort,degree_name,major,education_level,graduation_rank,graduation_year,issue_date,diploma_number,training_mode,nonce',
-    ];
-    for (const row of rows) {
-      const nonce = this.stableNonce(batchId, row.id);
-      nonceToRow.set(nonce, row);
-      rosterLines.push(
-        [
-          row.recipientName,
-          row.pubkey?.startsWith('ecdsa-koblitz-pubkey:')
-            ? row.pubkey
-            : `ecdsa-koblitz-pubkey:${row.pubkey}`,
-          row.identity || '',
-          row.recipientName,
-          row.studentCode || '',
-          row.studentDateOfBirth || '',
-          row.studentEmail || '',
-          row.cohort || '',
-          row.degreeName || '',
-          row.major || '',
-          row.educationLevel || '',
-          row.graduationRank || '',
-          String(row.graduationYear || ''),
-          row.issueDate || '',
-          row.diplomaNumber || '',
-          row.trainingMode || '',
-          nonce,
-        ]
-          .map((value) => this.csvCell(value))
-          .join(','),
-      );
-    }
-    fs.writeFileSync(rosterPath, `${rosterLines.join('\n')}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    const baseIssuerConfig = fs.readFileSync(
-      path.join(root, 'blockcerts', 'cert-issuer', 'config', 'conf.ini'),
-      'utf8',
-    );
-    const issuerConfig = /^batch_size\s*=.*$/m.test(baseIssuerConfig)
-      ? baseIssuerConfig.replace(
-          /^batch_size\s*=.*$/m,
-          `batch_size=${rows.length}`,
-        )
-      : `${baseIssuerConfig.trim()}\nbatch_size=${rows.length}\n`;
-    fs.writeFileSync(issuerConfigPath, issuerConfig, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-
+    // Lỗi khi chuẩn bị thư mục/tệp cũng phải đưa lô về failed, không để treo ở processing.
     try {
+      for (const dir of [
+        batchRoot,
+        unsignedDir,
+        signedDir,
+        blockchainDir,
+        issuerWorkDir,
+        checkpointDir,
+        globalBlockchainDir,
+      ]) {
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        fs.chmodSync(dir, 0o700);
+      }
+
+      const nonceToRow = new Map<string, IssuedCertificate>();
+      const rosterLines = [
+        'name,pubkey,identity,recipient_name,student_code,date_of_birth,email,cohort,degree_name,major,education_level,graduation_rank,graduation_year,issue_date,diploma_number,training_mode,nonce',
+      ];
+      for (const row of rows) {
+        const nonce = this.stableNonce(batchId, row.id);
+        nonceToRow.set(nonce, row);
+        rosterLines.push(
+          [
+            row.recipientName,
+            row.pubkey?.startsWith('ecdsa-koblitz-pubkey:')
+              ? row.pubkey
+              : `ecdsa-koblitz-pubkey:${row.pubkey}`,
+            row.identity || '',
+            row.recipientName,
+            row.studentCode || '',
+            row.studentDateOfBirth || '',
+            row.studentEmail || '',
+            row.cohort || '',
+            row.degreeName || '',
+            row.major || '',
+            row.educationLevel || '',
+            row.graduationRank || '',
+            String(row.graduationYear || ''),
+            row.issueDate || '',
+            row.diplomaNumber || '',
+            row.trainingMode || '',
+            nonce,
+          ]
+            .map((value) => this.csvCell(value))
+            .join(','),
+        );
+      }
+      fs.writeFileSync(rosterPath, `${rosterLines.join('\n')}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+      const baseIssuerConfig = fs.readFileSync(
+        path.join(root, 'blockcerts', 'cert-issuer', 'config', 'conf.ini'),
+        'utf8',
+      );
+      const issuerConfig = /^batch_size\s*=.*$/m.test(baseIssuerConfig)
+        ? baseIssuerConfig.replace(
+            /^batch_size\s*=.*$/m,
+            `batch_size=${rows.length}`,
+          )
+        : `${baseIssuerConfig.trim()}\nbatch_size=${rows.length}\n`;
+      fs.writeFileSync(issuerConfigPath, issuerConfig, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+
       let checkpoint = this.readCheckpoint(checkpointPath);
       if (batch.anchorTxid) {
         if (!batch.rawTransaction || !batch.merkleRoot) {

@@ -9,7 +9,9 @@ import { LessThan, Repository } from 'typeorm';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { VerificationLog } from './entities/verification-log.entity';
 import { RevocationService } from '../revocation/revocation.service';
+import { ChainRevocation, RevocationChainIndex } from '../revocation/revocation-chain-index';
 import { AuditService } from '../audit/audit.service';
+import { IssuerService } from '../issuer/issuer.service';
 
 const execFileAsync = promisify(execFile);
 const ALLOWED_STATUSES = new Set(['VALID', 'INVALID', 'INDETERMINATE', 'REVOKED']);
@@ -17,6 +19,8 @@ const ALLOWED_STATUSES = new Set(['VALID', 'INVALID', 'INDETERMINATE', 'REVOKED'
 /**
  * Ghi credential vào tệp tạm quyền 0600, gọi verifier container có timeout,
  * rồi hợp nhất kết quả kiểm tra thu hồi trước khi trả cho cổng Verify.
+ * Verifier container không tải hồ sơ/danh sách thu hồi theo URL trong chứng thư (chống SSRF),
+ * nên backend đưa vào đúng danh sách thu hồi đang công bố tại thời điểm xác minh.
  */
 @Injectable()
 export class VerificationService {
@@ -28,6 +32,8 @@ export class VerificationService {
     private readonly logRepo: Repository<VerificationLog>,
     private readonly revocation: RevocationService,
     private readonly audit: AuditService,
+    private readonly revocationChain: RevocationChainIndex,
+    private readonly issuer: IssuerService,
   ) {}
 
   private projectRoot() {
@@ -55,18 +61,36 @@ export class VerificationService {
       }, businessData);
     }
 
+    let revocationText: string;
+    try {
+      revocationText = `${JSON.stringify(await this.issuer.revocationList(), null, 2)}\n`;
+    } catch (error: any) {
+      this.logger.error(`Không dựng được danh sách thu hồi: ${error?.message || error}`);
+      return this.finish(dto, {
+        status: 'INDETERMINATE',
+        error: 'Không dựng được danh sách thu hồi để đối chiếu; thử lại sau',
+      }, businessData);
+    }
+
     const projectRoot = this.projectRoot();
     const tmpDir = path.join(projectRoot, 'backend', '.verify-tmp');
     await fs.mkdir(tmpDir, { recursive: true, mode: 0o700 });
     await fs.chmod(tmpDir, 0o700);
-    const fileName = `${randomUUID()}.json`;
+    const requestId = randomUUID();
+    const fileName = `${requestId}.json`;
     const hostPath = path.join(tmpDir, fileName);
+    const revocationPath = path.join(tmpDir, `${requestId}.revocation.json`);
     const inContainer = `/workspace/${fileName}`;
 
     await fs.writeFile(hostPath, JSON.stringify(dto.certificate), {
       encoding: 'utf8',
       mode: 0o600,
     });
+    await fs.writeFile(revocationPath, revocationText, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await this.refreshLocalRevocationList(projectRoot, revocationText);
     try {
       const { stdout } = await execFileAsync(
         'docker',
@@ -78,6 +102,9 @@ export class VerificationService {
           '--rm',
           '-v',
           `${hostPath}:${inContainer}:ro`,
+          // Bản chụp danh sách thu hồi của lần xác minh này, đè lên bản sao cục bộ trong container.
+          '-v',
+          `${revocationPath}:/workspace/blockcerts/issuer/revocation-list.json:ro`,
           'verifier-service',
           inContainer,
         ],
@@ -115,6 +142,20 @@ export class VerificationService {
       }, businessData);
     } finally {
       await fs.rm(hostPath, { force: true });
+      await fs.rm(revocationPath, { force: true });
+    }
+  }
+
+  /** Giữ blockcerts/issuer/revocation-list.json khớp danh sách công bố cho người chạy Verifier Service bằng tay. */
+  private async refreshLocalRevocationList(projectRoot: string, text: string) {
+    const target = path.join(projectRoot, 'blockcerts', 'issuer', 'revocation-list.json');
+    try {
+      if ((await fs.readFile(target, 'utf8').catch(() => '')) === text) return;
+      const staging = `${target}.${randomUUID()}.tmp`;
+      await fs.writeFile(staging, text, { encoding: 'utf8', mode: 0o664 });
+      await fs.rename(staging, target);
+    } catch (error: any) {
+      this.logger.warn(`Không cập nhật được bản sao danh sách thu hồi cục bộ: ${error?.message || error}`);
     }
   }
 
@@ -127,10 +168,20 @@ export class VerificationService {
       ...result,
       status: ALLOWED_STATUSES.has(normalized) ? normalized : 'INDETERMINATE',
     };
-    if (base.status !== 'VALID') return base;
+    // REVOKED ở đây nghĩa là cert-verifier-js đã thấy chứng thư trong danh sách thu hồi; vẫn tra
+    // tiếp để biết nguồn (CSDL hay sổ cái) và txid thu hồi.
+    const listedRevoked = base.status === 'REVOKED';
+    if (base.status !== 'VALID' && !listedRevoked) return base;
 
     const certUid = this.extractCertId(certificate);
     if (!certUid) return base;
+    const fromList = {
+      ...base,
+      status: 'REVOKED',
+      revoked: true,
+      revocationSource: 'revocation-list',
+      message: 'Chứng thư có trong danh sách thu hồi của đơn vị phát hành',
+    };
     const revocation = await this.revocation.isRevoked(certUid);
     if (revocation.revoked) {
       this.logger.warn(`Certificate ${certUid} đã thu hồi (tx ${revocation.txid})`);
@@ -139,9 +190,35 @@ export class VerificationService {
         status: 'REVOKED',
         revoked: true,
         revocationTxid: revocation.txid,
+        revocationSource: 'database',
         message: 'Chứng thư này đã bị thu hồi',
       };
     }
+    // CSDL không ghi nhận thu hồi (có thể bị mất hoặc bị xóa): đối chiếu thêm dấu REVOKE trên sổ cái.
+    let onChain: ChainRevocation | null;
+    try {
+      onChain = await this.revocationChain.lookup(certUid);
+    } catch (error: any) {
+      this.logger.error(`Không đọc được chỉ mục thu hồi trên chuỗi: ${error?.message || error}`);
+      if (listedRevoked) return fromList;
+      return {
+        ...base,
+        status: 'INDETERMINATE',
+        error: 'Không đối chiếu được dấu thu hồi trên chuỗi; chưa thể kết luận chứng thư hợp lệ',
+      };
+    }
+    if (onChain) {
+      this.logger.warn(`Certificate ${certUid} có dấu thu hồi trên chuỗi (tx ${onChain.txid})`);
+      return {
+        ...base,
+        status: 'REVOKED',
+        revoked: true,
+        revocationTxid: onChain.txid,
+        revocationSource: 'chain',
+        message: 'Chứng thư này đã bị thu hồi (dấu REVOKE trên sổ cái)',
+      };
+    }
+    if (listedRevoked) return fromList;
     if (revocation.pending) {
       this.logger.warn(`Certificate ${certUid} đang đối soát trạng thái thu hồi`);
       return {
@@ -238,6 +315,7 @@ export class VerificationService {
         revoked: result.revoked === true,
         revocationPending: result.revocationPending === true,
         revocationTxid: result.revocationTxid || null,
+        revocationSource: result.revocationSource || null,
         certificateVerification,
         anchorVerification,
         confirmations: result.confirmations ?? null,

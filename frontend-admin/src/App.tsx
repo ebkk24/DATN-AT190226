@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { getRole, getUsername, login, logout, type Role } from "./api";
+import { getRole, getUsername, login, logout, session, type Role } from "./api";
 import Login from "./pages/Login";
 import AdminHome from "./pages/AdminHome";
 
 export default function App() {
   const [token, setToken] = useState<string | null>(() => {
-    const storedToken = localStorage.getItem("token");
+    const storedToken = session.getItem("token");
     const role = getRole();
     if (storedToken && role === "student") {
       logout();
@@ -17,11 +17,11 @@ export default function App() {
   async function doLogin(username: string, password: string) {
     const response = await login(username, password);
     if (response.role === "student") {
-      throw new Error("Tài khoản sinh viên vui lòng đăng nhập tại Cổng Holder");
+      throw new Error("Tài khoản sinh viên vui lòng đăng nhập tại Cổng sinh viên");
     }
-    localStorage.setItem("token", response.token);
-    localStorage.setItem("role", response.role);
-    localStorage.setItem("username", response.username);
+    session.setItem("token", response.token);
+    session.setItem("role", response.role);
+    session.setItem("username", response.username);
     setToken(response.token);
   }
 

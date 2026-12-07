@@ -12,6 +12,7 @@ export type IssuanceStatus =
   | 'queued'
   | 'processing'
   | 'issued'
+  | 'revocation_requested'
   | 'revocation_pending'
   | 'revocation_reconciliation_required'
   | 'revoked'
@@ -91,6 +92,13 @@ export class IssuedCertificate {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   requestedBy?: string | null;
+
+  // Thu hồi hai bước: Maker đề nghị, Checker khác duyệt.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  revocationRequestedBy?: string | null;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  revocationRequestedAt?: Date | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   approvedBy?: string | null;

@@ -36,8 +36,15 @@ export interface HolderCertificate {
   };
 }
 
-function token() {
-  return localStorage.getItem("token");
+// Cổng sinh viên dùng khóa riêng: cùng origin với cổng nghiệp vụ nên không được dùng chung "token".
+export const TOKEN_KEY = "student.token";
+export const USERNAME_KEY = "student.username";
+
+// Phiên lưu theo từng tab: hai sinh viên đăng nhập ở hai tab không ghi đè nhau.
+export const session = window.sessionStorage;
+
+export function token() {
+  return session.getItem(TOKEN_KEY);
 }
 
 export async function login(username: string, password: string): Promise<LoginResponse> {
@@ -47,7 +54,11 @@ export async function login(username: string, password: string): Promise<LoginRe
     body: JSON.stringify({ username, password }),
   });
   if (!response.ok) throw new Error("Tài khoản hoặc mật khẩu chưa đúng");
-  return response.json() as Promise<LoginResponse>;
+  const result = (await response.json()) as LoginResponse;
+  if (result.role !== "student") {
+    throw new Error("Tài khoản Maker/Checker vui lòng đăng nhập tại Cổng nghiệp vụ");
+  }
+  return result;
 }
 
 export async function myCerts(): Promise<HolderCertificate[]> {
@@ -60,6 +71,38 @@ export async function myCerts(): Promise<HolderCertificate[]> {
 }
 
 export function logout() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("username");
+  session.removeItem(TOKEN_KEY);
+  session.removeItem(USERNAME_KEY);
 }
+
+export type RecipientKeyInfo = { address: string | null; registeredAt: string | null };
+
+async function studentFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}`, ...(init?.headers || {}) },
+  });
+  if (response.status === 401) throw new Error("Phiên đăng nhập đã hết hạn");
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    throw new Error(Array.isArray(body.message) ? body.message.join("; ") : body.message || "Yêu cầu không thành công");
+  }
+  return response.json() as Promise<T>;
+}
+
+export type HolderProfile = {
+  username: string;
+  studentCode: string | null;
+  recipientName: string | null;
+  dateOfBirth: string | null;
+  email: string | null;
+  cohort: string | null;
+  recipientAddress: string | null;
+};
+
+export const getProfile = () => studentFetch<HolderProfile>("/api/issue/holder/profile");
+export const getRecipientKey = () => studentFetch<RecipientKeyInfo>("/api/issue/holder/recipient-key");
+export const recipientKeyChallenge = () =>
+  studentFetch<{ challenge: string; mac: string }>("/api/issue/holder/recipient-key/challenge", { method: "POST" });
+export const registerRecipientKey = (body: { publicKey: string; signature: string; challenge: string; mac: string }) =>
+  studentFetch<RecipientKeyInfo>("/api/issue/holder/recipient-key", { method: "POST", body: JSON.stringify(body) });

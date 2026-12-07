@@ -38,6 +38,13 @@ export class User {
   @Column({ type: 'varchar', length: 100, nullable: true })
   cohort?: string | null;
 
+  // Địa chỉ P2PKH do người học tự sinh khóa và đăng ký (có chữ ký chứng minh sở hữu).
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  recipientAddress?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recipientAddressRegisteredAt?: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

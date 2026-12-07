@@ -1,4 +1,8 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsIn,
@@ -58,6 +62,18 @@ export class UpdateStudentProfileDto {
   @IsOptional() @IsDateString({ strict: true }, { message: 'dateOfBirth phải là ngày ISO hợp lệ dạng YYYY-MM-DD' }) dateOfBirth?: string;
   @IsOptional() @IsEmail() @Length(3, 255) email?: string;
   @IsOptional() @IsString() @Matches(/^\d{4} - \d{4}$/) cohort?: string;
+}
+
+// Nhập danh sách sinh viên: từng dòng được kiểm tra trong AdminService để báo lỗi theo số dòng.
+export class ImportStudentsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500, { message: 'Mỗi lần nhập tối đa 500 sinh viên' })
+  students: Record<string, unknown>[];
+
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
 }
 
 export class LoginDto {

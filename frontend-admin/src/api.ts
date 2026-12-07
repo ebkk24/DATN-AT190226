@@ -238,6 +238,16 @@ export const api = {
       revocationTxid: string;
     }>(`/api/revoke/${id}`, jsonOptions("POST", { reason })),
 
+  revokeBatch: (ids: string[], reason?: string) =>
+    authFetch<{
+      batchId?: string;
+      merkleRoot?: string;
+      txid?: string;
+      revocationTxid?: string;
+      count?: number;
+      status: string;
+    }>("/api/revoke/batch", jsonOptions("POST", reason ? { ids, reason } : { ids })),
+
   requestRevocation: (id: string, reason: string) =>
     authFetch<{ id: string; status: string }>(`/api/revoke/${id}/request`, jsonOptions("POST", { reason })),
 

@@ -22,6 +22,10 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+
+  const showBatchSelect = role === "checker" && preset === "revocation_requested";
 
   async function load() {
     try {
@@ -82,6 +86,58 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
     });
   }
 
+  const selectableIds = useMemo(
+    () =>
+      showBatchSelect
+        ? filtered.filter((r) => r.status === "revocation_requested").map((r) => r.id)
+        : [],
+    [filtered, showBatchSelect],
+  );
+
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id));
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(selectableIds);
+    }
+  }
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  async function approveRevocationBatch() {
+    if (!selectedIds.length) return;
+    if (
+      !window.confirm(
+        `Duyệt thu hồi ${selectedIds.length} văn bằng đã chọn trong một giao dịch lên blockchain?`,
+      )
+    ) {
+      return;
+    }
+    setBatchBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await api.revokeBatch(selectedIds);
+      const txid = result.txid || result.revocationTxid || "";
+      setMessage(
+        `Đã gửi thu hồi ${selectedIds.length} văn bằng trong một giao dịch.${txid ? ` Txid: ${txid}` : ""}`,
+      );
+      setSelectedIds([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Thao tác thất bại");
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
   function actions(record: CertificateRecord) {
     const busy = busyId === record.id;
     if (record.status === "revoked") return <span className="muted small">Đã ghi OP_RETURN</span>;
@@ -117,17 +173,52 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
           {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button className="button secondary" onClick={() => void load()}>Làm mới</button>
+        {showBatchSelect && (
+          <button
+            className="button danger"
+            disabled={!selectedIds.length || batchBusy}
+            onClick={() => void approveRevocationBatch()}
+          >
+            {batchBusy ? "Đang gửi lô…" : `Duyệt thu hồi theo lô (${selectedIds.length})`}
+          </button>
+        )}
       </div>
       {message && <div className="alert success">{message}</div>}
       {error && <div className="alert error">{error}</div>}
       <div className="table-card card">
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Người nhận</th><th>Văn bằng</th><th>Trạng thái</th><th>Người duyệt</th><th>Txid phát hành</th><th>Thời gian</th><th>Thao tác</th></tr></thead>
+            <thead>
+              <tr>
+                {showBatchSelect && (
+                  <th>
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn tất cả"
+                      checked={allSelected}
+                      disabled={!selectableIds.length || batchBusy}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
+                )}
+                <th>Người nhận</th><th>Văn bằng</th><th>Trạng thái</th><th>Người duyệt</th><th>Txid phát hành</th><th>Thời gian</th><th>Thao tác</th>
+              </tr>
+            </thead>
             <tbody>
-              {!filtered.length && <tr><td colSpan={7}><div className="empty-state compact">{preset === "revocation_requested" ? "Không có đề nghị thu hồi nào đang chờ." : "Không tìm thấy văn bằng phù hợp."}</div></td></tr>}
+              {!filtered.length && <tr><td colSpan={showBatchSelect ? 8 : 7}><div className="empty-state compact">{preset === "revocation_requested" ? "Không có đề nghị thu hồi nào đang chờ." : "Không tìm thấy văn bằng phù hợp."}</div></td></tr>}
               {filtered.map((record) => (
                 <tr key={record.id}>
+                  {showBatchSelect && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn ${record.diplomaNumber || record.recipientName}`}
+                        checked={selectedIds.includes(record.id)}
+                        disabled={record.status !== "revocation_requested" || batchBusy}
+                        onChange={() => toggleOne(record.id)}
+                      />
+                    </td>
+                  )}
                   <td><strong>{record.recipientName}</strong><span className="table-sub mono">{record.studentCode || record.identity || record.id.slice(0, 8)}</span><span className="table-sub">{record.cohort || "—"}</span></td>
                   <td><strong>{record.degreeName || "Văn bằng cũ"}</strong><span className="table-sub">{record.major || "—"} · {record.graduationRank || "—"}</span><span className="table-sub mono">{record.diplomaNumber || "—"}</span></td>
                   <td>

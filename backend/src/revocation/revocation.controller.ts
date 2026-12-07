@@ -13,6 +13,7 @@ import { Roles, RolesGuard } from '../auth/roles.guard';
 import {
   CheckRevocationDto,
   RevocationRequestDto,
+  RevokeBatchDto,
   RevokeDto,
 } from './revocation.dto';
 import { RevocationService } from './revocation.service';
@@ -27,6 +28,15 @@ export class RevocationController {
   @Post('check')
   check(@Body() dto: CheckRevocationDto) {
     return this.svc.isRevoked(dto.certUid);
+  }
+
+  // Bước 2 (lô): Checker duyệt thu hồi nhiều văn bằng trong một giao dịch RVKB.
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('checker')
+  @Post('batch')
+  async revokeBatch(@Body() dto: RevokeBatchDto, @Req() req: Request) {
+    const user = req.user as AuthUser;
+    return this.svc.revokeBatch(dto.ids, dto.reason || '', user.username);
   }
 
   // Bước 1: Maker đề nghị thu hồi.

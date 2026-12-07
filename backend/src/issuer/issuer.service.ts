@@ -1,8 +1,21 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { IssuedCertificate } from '../issuance/issuance.entity';
-import { ChainRevocation, RevocationChainIndex } from '../revocation/revocation-chain-index';
+import { RevocationBatch } from '../revocation/revocation-batch.entity';
+import {
+  ChainRevocation,
+  RevocationChainIndex,
+} from '../revocation/revocation-chain-index';
+import {
+  buildRevocationTree,
+  MerkleProofStep,
+} from '../revocation/revocation-merkle';
 
 const REVOCATION_REASON = 'Chứng thư đã bị thu hồi';
 
@@ -14,6 +27,9 @@ export class IssuerService {
     @InjectRepository(IssuedCertificate)
     private readonly certificates: Repository<IssuedCertificate>,
     private readonly revocationChain: RevocationChainIndex,
+    @Optional()
+    @InjectRepository(RevocationBatch)
+    private readonly batches?: Repository<RevocationBatch>,
   ) {}
 
   private baseUrl(): string {
@@ -62,31 +78,97 @@ export class IssuerService {
     try {
       onChain = await this.revocationChain.entries();
     } catch (error: any) {
-      this.logger.error(`Không đọc được dấu thu hồi trên sổ cái: ${error?.message || error}`);
+      this.logger.error(
+        `Không đọc được dấu thu hồi trên sổ cái: ${error?.message || error}`,
+      );
       throw new ServiceUnavailableException(
         'Không đối chiếu được dấu thu hồi trên sổ cái; thử lại sau',
       );
     }
     const chainByUid = new Map(onChain.map((mark) => [mark.certUid, mark]));
-    const revokedAssertions = rows.map((row) => {
+    const batchIds = Array.from(
+      new Set(
+        rows
+          .map((r) => r.revocationBatchId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const batchTrees = new Map<
+      string,
+      { merkleRoot: string; proofs: Map<string, MerkleProofStep[]> }
+    >();
+    if (batchIds.length > 0 && this.batches) {
+      const loadedBatches = await this.batches.find({
+        where: { id: In(batchIds) },
+      });
+      for (const batch of loadedBatches) {
+        if (Array.isArray(batch.certUids) && batch.certUids.length > 0) {
+          const tree = buildRevocationTree(batch.certUids);
+          batchTrees.set(batch.id, {
+            merkleRoot: batch.merkleRoot,
+            proofs: tree.proofs,
+          });
+        }
+      }
+    }
+
+    const revokedAssertions: Array<{
+      id: string;
+      revocationReason: string;
+      revokedAt: string | null;
+      revocationTxid: string | null;
+      revocationMerkleRoot?: string;
+      revocationProof?: MerkleProofStep[];
+    }> = rows.map((row) => {
       const uid = row.certUid?.toLowerCase();
       const mark = uid ? chainByUid.get(uid) : undefined;
       if (uid) chainByUid.delete(uid);
-      return {
+      const batchTree = row.revocationBatchId
+        ? batchTrees.get(row.revocationBatchId)
+        : undefined;
+      const merkleRoot = batchTree?.merkleRoot || mark?.merkleRoot;
+      const proof = (uid && batchTree?.proofs.get(uid)) || mark?.proof;
+      const entry: {
+        id: string;
+        revocationReason: string;
+        revokedAt: string | null;
+        revocationTxid: string | null;
+        revocationMerkleRoot?: string;
+        revocationProof?: MerkleProofStep[];
+      } = {
         id: row.certUid ? `urn:uuid:${row.certUid}` : row.id,
         revocationReason: REVOCATION_REASON,
         revokedAt: row.revokedAt?.toISOString() || null,
         revocationTxid: row.revocationTxid || mark?.txid || null,
       };
+      if (merkleRoot && proof) {
+        entry.revocationMerkleRoot = merkleRoot;
+        entry.revocationProof = proof;
+      }
+      return entry;
     });
     // Dấu trên chuỗi mà CSDL không còn ghi nhận (bị xóa, khôi phục từ bản sao cũ...).
-    for (const mark of [...chainByUid.values()].sort((a, b) => b.height - a.height)) {
-      revokedAssertions.push({
+    for (const mark of [...chainByUid.values()].sort(
+      (a, b) => b.height - a.height,
+    )) {
+      const entry: {
+        id: string;
+        revocationReason: string;
+        revokedAt: string | null;
+        revocationTxid: string | null;
+        revocationMerkleRoot?: string;
+        revocationProof?: MerkleProofStep[];
+      } = {
         id: `urn:uuid:${mark.certUid}`,
         revocationReason: REVOCATION_REASON,
         revokedAt: mark.time ? new Date(mark.time * 1000).toISOString() : null,
         revocationTxid: mark.txid,
-      });
+      };
+      if (mark.merkleRoot && mark.proof) {
+        entry.revocationMerkleRoot = mark.merkleRoot;
+        entry.revocationProof = mark.proof;
+      }
+      revokedAssertions.push(entry);
     }
     return {
       '@context': 'https://w3id.org/openbadges/v2',

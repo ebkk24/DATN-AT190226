@@ -30,6 +30,29 @@ function base58check(payload: Buffer) {
   return out;
 }
 
+const REGTEST_P2SH_VERSION = 0xc4;
+
+/** Địa chỉ regtest hợp lệ: giải mã base58, đủ 25 byte, tiền tố P2PKH/P2SH regtest và mã kiểm lỗi 4 byte khớp. */
+export function isRegtestAddress(address: string) {
+  let n = 0n;
+  for (const ch of address) {
+    const digit = BASE58.indexOf(ch);
+    if (digit < 0) return false;
+    n = n * 58n + BigInt(digit);
+  }
+  const hex = n.toString(16);
+  const body = Buffer.from(hex.length % 2 ? '0' + hex : hex, 'hex');
+  const zeros = address.length - address.replace(/^1+/, '').length;
+  const data = Buffer.concat([Buffer.alloc(zeros), body]);
+  if (data.length !== 25) return false;
+  const payload = data.subarray(0, 21);
+  return (
+    (payload[0] === REGTEST_P2PKH_VERSION ||
+      payload[0] === REGTEST_P2SH_VERSION) &&
+    sha256(sha256(payload)).subarray(0, 4).equals(data.subarray(21))
+  );
+}
+
 function modPow(base: bigint, exp: bigint, mod: bigint) {
   let result = 1n;
   base %= mod;

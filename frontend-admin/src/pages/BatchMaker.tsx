@@ -65,7 +65,7 @@ export default function BatchMaker() {
     <div className="section-heading"><div><p className="eyebrow">MAKER · BATCH</p><h2>Lập phiếu theo lô CSV</h2><p className="muted">① Tích chọn sinh viên → ② bấm “Tạo CSV từ sinh viên đã chọn” (hoặc dán CSV) → ③ bấm Tạo phiếu. Các phiếu cùng lô được Checker duyệt cùng lúc và neo chung một giao dịch Bitcoin.</p></div><span className="count-badge">{lineCount}/500 bản ghi</span></div>
     <form onSubmit={submit} className="card form-stack">
       <div><span className="field-label">Chọn sinh viên cho lô (mặc định chỉ hiện người đã có khóa nhận; người chưa có khóa phải điền cột pubkey)</span>
-        <StudentPicker mode="multi" students={students} selected={picked} onChange={setPicked} keyOnlyDefault />
+        <StudentPicker mode="multi" students={students} selected={picked} onChange={setPicked} keyOnlyDefault noDiplomaDefault />
       </div>
       <div className="form-actions"><button type="button" className="button secondary" onClick={() => void buildCsv()} disabled={!picked.length}>Tạo CSV từ sinh viên đã chọn</button><button type="button" className="button secondary" onClick={downloadTemplate}>Tải tệp CSV mẫu</button></div>
       <label>Nội dung CSV<textarea rows={16} value={raw} onChange={(e) => setRaw(e.target.value)} spellCheck={false} required /></label>

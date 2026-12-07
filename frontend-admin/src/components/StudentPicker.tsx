@@ -11,19 +11,22 @@ type Props = {
   onPick?: (code: string) => void;
   onChange?: (codes: string[]) => void;
   keyOnlyDefault?: boolean;
+  noDiplomaDefault?: boolean;
 };
 
-// Tìm sinh viên theo mã hoặc họ tên (gõ không dấu cũng được), lọc theo niên khóa và trạng thái khóa nhận.
-export default function StudentPicker({ students, selected, mode, onPick, onChange, keyOnlyDefault = false }: Props) {
+// Tìm sinh viên theo mã hoặc họ tên (gõ không dấu cũng được), lọc theo niên khóa, trạng thái khóa nhận và văn bằng đang có.
+export default function StudentPicker({ students, selected, mode, onPick, onChange, keyOnlyDefault = false, noDiplomaDefault = false }: Props) {
   const [query, setQuery] = useState("");
   const [cohort, setCohort] = useState("");
   const [keyOnly, setKeyOnly] = useState(keyOnlyDefault);
+  const [noDiploma, setNoDiploma] = useState(noDiplomaDefault);
   const cohorts = useMemo(() => [...new Set(students.map((s) => s.cohort).filter((c): c is string => Boolean(c)))].sort(), [students]);
   const filtered = useMemo(() => {
     const q = fold(query.trim());
     return students.filter((s) => (!cohort || s.cohort === cohort) && (!keyOnly || s.hasRecipientKey)
+      && (!noDiploma || !s.activeDiplomas?.length)
       && (!q || fold(`${s.studentCode} ${s.recipientName}`).includes(q)));
-  }, [students, query, cohort, keyOnly]);
+  }, [students, query, cohort, keyOnly, noDiploma]);
   const shown = filtered.slice(0, LIMIT);
   const toggle = (code: string) => onChange?.(selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code]);
   const selectAll = () => onChange?.([...new Set([...selected, ...filtered.map((s) => s.studentCode)])].slice(0, 500));
@@ -36,6 +39,7 @@ export default function StudentPicker({ students, selected, mode, onPick, onChan
         {cohorts.map((c) => <option key={c} value={c}>{c}</option>)}
       </select>
       <label className="check-row"><input type="checkbox" checked={keyOnly} onChange={(e) => setKeyOnly(e.target.checked)} /> Chỉ SV đã có khóa nhận</label>
+      <label className="check-row"><input type="checkbox" checked={noDiploma} onChange={(e) => setNoDiploma(e.target.checked)} /> Ẩn SV đang có văn bằng</label>
     </div>
     <div className="student-search-meta">
       <span>{filtered.length}/{students.length} sinh viên phù hợp{filtered.length > LIMIT ? ` — đang hiện ${LIMIT} dòng đầu, gõ thêm để thu hẹp` : ""}</span>
@@ -54,6 +58,7 @@ export default function StudentPicker({ students, selected, mode, onPick, onChan
           <span className="student-name">{s.recipientName}</span>
           <span className="muted">{s.cohort || ""}</span>
           {s.hasRecipientKey ? <span className="key-chip ok">đã có khóa nhận</span> : <span className="key-chip warn">chưa có khóa nhận</span>}
+          {s.activeDiplomas?.length ? <span className="key-chip warn" title="Văn bằng chưa thu hồi; muốn cấp lại phải thu hồi văn bằng cũ trước">đang có {s.activeDiplomas.join(", ")}</span> : null}
         </>;
         return mode === "multi"
           ? <label key={s.studentCode} className={`student-row${on ? " selected" : ""}`} role="listitem"><input type="checkbox" checked={on} onChange={() => toggle(s.studentCode)} />{body}</label>

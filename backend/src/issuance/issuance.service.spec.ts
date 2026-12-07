@@ -83,7 +83,10 @@ describe('IssuanceService student identity mapping', () => {
 
   it('từ chối hồ sơ Student chưa đủ dữ liệu bắt buộc', async () => {
     const { service, users } = setup();
-    users.findOne.mockResolvedValue({ ...student, email: null as unknown as string });
+    users.findOne.mockResolvedValue({
+      ...student,
+      email: null as unknown as string,
+    });
     await expect(
       service.request(
         {
@@ -395,5 +398,122 @@ describe('IssuanceService student identity mapping', () => {
         issuanceBatchId: second.batchId,
       }),
     ]);
+  });
+
+  describe('một văn bằng cùng loại còn hiệu lực và địa chỉ nhập tay', () => {
+    const kind = {
+      degreeName: 'Bằng tốt nghiệp đại học',
+      major: 'An Toàn Thông Tin',
+      educationLevel: 'Đại học',
+    };
+    const dto = (extra: Record<string, unknown> = {}) =>
+      ({
+        studentCode: 'AT180001',
+        pubkey: 'mmtMJVNrauBfzn8sr8E6DXEeLVp6WVg1kT',
+        ...kind,
+        graduationRank: 'Giỏi',
+        graduationYear: 2027,
+        issueDate: '2027-06-30',
+        diplomaNumber: 'KMA-2027-0100',
+        trainingMode: 'Chính quy',
+        ...extra,
+      }) as never;
+    const issued = {
+      id: 'old-certificate',
+      studentId: student.id,
+      studentCode: student.studentCode,
+      diplomaNumber: 'KMA-2027-0001',
+      status: 'issued',
+      ...kind,
+    };
+
+    it('từ chối lập phiếu khi người học còn văn bằng cùng loại chưa thu hồi', async () => {
+      const { service, repo } = setup();
+      repo.find.mockResolvedValue([issued]);
+      await expect(service.request(dto(), 'maker-a')).rejects.toThrow(
+        /KMA-2027-0001 \(đã cấp\)/,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('vẫn cho lập văn bằng khác loại, ví dụ khác trình độ đào tạo', async () => {
+      const { service, repo } = setup();
+      repo.find.mockResolvedValue([{ ...issued, educationLevel: 'Thạc sĩ' }]);
+      await expect(service.request(dto(), 'maker-a')).resolves.toEqual(
+        expect.objectContaining({ status: 'pending_approval' }),
+      );
+    });
+
+    it('từ chối lô có hai phiếu cùng loại cho cùng một người học', async () => {
+      const { service, repo } = setup();
+      await expect(
+        service.requestBatch(
+          [dto(), dto({ diplomaNumber: 'KMA-2027-0101' })],
+          'maker-a',
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('từ chối địa chỉ nhập tay đúng hình dạng nhưng sai mã kiểm lỗi', async () => {
+      const { service } = setup();
+      await expect(
+        service.request(
+          dto({ pubkey: 'mmtMJVNrauBfzn8sr8E6DXEeLVp6WVg1kU' }),
+          'maker-a',
+        ),
+      ).rejects.toThrow(/sai mã kiểm lỗi/);
+    });
+
+    it('từ chối địa chỉ nhập tay là khóa nhận người học khác đã đăng ký', async () => {
+      const { service, users } = setup();
+      users.find.mockResolvedValue([
+        {
+          id: 'other-student',
+          studentCode: 'AT200201',
+          recipientAddress: 'mmtMJVNrauBfzn8sr8E6DXEeLVp6WVg1kT',
+        },
+      ] as never);
+      await expect(service.request(dto(), 'maker-a')).rejects.toThrow(
+        /đã được AT200201 đăng ký/,
+      );
+    });
+
+    it('Checker không duyệt được phiếu khi người học đã có văn bằng cùng loại', async () => {
+      const pending = {
+        ...issued,
+        id: 'new-certificate',
+        diplomaNumber: 'KMA-2027-0100',
+        status: 'pending_approval',
+      };
+      const qb = {
+        setLock: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([pending]),
+      };
+      const manager = {
+        getRepository: jest.fn(() => ({
+          createQueryBuilder: () => qb,
+          find: jest.fn().mockResolvedValue([issued]),
+        })),
+        create: jest.fn((_entity, value) => value),
+        save: jest.fn(),
+      };
+      const service = new IssuanceService(
+        {} as never,
+        {} as never,
+        { log: jest.fn(), logMany: jest.fn() } as never,
+        {
+          transaction: jest.fn(async (callback) => callback(manager)),
+        } as never,
+        { dispatchBatch: jest.fn() } as never,
+      );
+      await expect(
+        service.approve('new-certificate', {}, 'checker-a'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(manager.save).not.toHaveBeenCalled();
+      expect(pending.status).toBe('pending_approval');
+    });
   });
 });

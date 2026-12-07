@@ -89,6 +89,8 @@ export type StudentListItem = {
   recipientName: string;
   cohort: string | null;
   hasRecipientKey: boolean;
+  /** Số hiệu các văn bằng chưa thu hồi (kể cả phiếu đang chờ); mỗi người chỉ giữ một văn bằng cùng loại. */
+  activeDiplomas?: string[];
 };
 
 export type ImportResult = {

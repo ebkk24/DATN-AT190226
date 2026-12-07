@@ -20,6 +20,7 @@ import {
 import {
   checkChallenge,
   createChallenge,
+  isRegtestAddress,
   regtestP2pkhAddress,
   verifyChallengeSignature,
 } from './recipient-key';
@@ -28,6 +29,48 @@ import { User } from '../auth/user.entity';
 import { IssuanceBatch } from './issuance-batch.entity';
 import { IssuanceOutbox } from './issuance-outbox.entity';
 import { IssuanceDispatcher } from './issuance.dispatcher';
+
+// Một người học chỉ giữ một văn bằng cùng loại (tên văn bằng, ngành, trình độ) còn hiệu lực. Phiếu bị từ chối
+// và văn bằng đã thu hồi không tính; phiếu lỗi (failed) vẫn tính vì Checker có thể cho chạy lại.
+const ACTIVE_STATUSES: IssuanceStatus[] = [
+  'pending_approval',
+  'approved',
+  'queued',
+  'processing',
+  'issued',
+  'revocation_requested',
+  'revocation_pending',
+  'revocation_reconciliation_required',
+  'failed',
+];
+const STATUS_LABEL: Partial<Record<IssuanceStatus, string>> = {
+  pending_approval: 'đang chờ duyệt',
+  queued: 'trong hàng đợi',
+  processing: 'đang phát hành',
+  issued: 'đã cấp',
+  revocation_requested: 'chờ duyệt thu hồi',
+  revocation_pending: 'chờ duyệt thu hồi',
+  failed: 'phát hành lỗi, chờ chạy lại',
+};
+type DiplomaKind = {
+  id?: string;
+  studentId?: string | null;
+  studentCode?: string | null;
+  diplomaNumber?: string | null;
+  status?: IssuanceStatus;
+  degreeName?: string | null;
+  major?: string | null;
+  educationLevel?: string | null;
+};
+const kindKey = (row: DiplomaKind) =>
+  [row.studentId, row.degreeName, row.major, row.educationLevel]
+    .map((v) =>
+      String(v ?? '')
+        .trim()
+        .normalize('NFC')
+        .toLowerCase(),
+    )
+    .join('|');
 
 @Injectable()
 export class IssuanceService {
@@ -62,6 +105,19 @@ export class IssuanceService {
       where: { role: 'student' },
       order: { studentCode: 'ASC' },
     });
+    // Số hiệu các văn bằng chưa thu hồi của từng người học, để Maker thấy trước khi lập phiếu.
+    const active = await this.repo.find({
+      select: { studentId: true, diplomaNumber: true },
+      where: { status: In(ACTIVE_STATUSES) },
+    });
+    const activeBy = new Map<string, string[]>();
+    for (const row of active) {
+      if (!row.studentId || !row.diplomaNumber) continue;
+      activeBy.set(row.studentId, [
+        ...(activeBy.get(row.studentId) ?? []),
+        row.diplomaNumber,
+      ]);
+    }
     return students
       .filter((s) => s.studentCode && s.recipientName)
       .map((s) => ({
@@ -69,6 +125,7 @@ export class IssuanceService {
         recipientName: s.recipientName,
         cohort: s.cohort ?? null,
         hasRecipientKey: Boolean(s.recipientAddress),
+        activeDiplomas: (activeBy.get(s.id) ?? []).sort(),
       }));
   }
 
@@ -114,7 +171,73 @@ export class IssuanceService {
         `Student ${student.studentCode} chưa đăng ký khóa nhận văn bằng; cần nhập địa chỉ nhận`,
       );
     }
+    // Biểu thức chính quy ở DTO chỉ xét hình dạng; gõ sai một ký tự vẫn lọt nếu không kiểm mã kiểm lỗi.
+    if (!isRegtestAddress(dto.pubkey)) {
+      throw new BadRequestException(
+        `Địa chỉ nhận ${dto.pubkey} sai mã kiểm lỗi hoặc không phải địa chỉ regtest`,
+      );
+    }
     return dto.pubkey;
+  }
+
+  // Địa chỉ nhập tay không được là địa chỉ người học khác đã đăng ký bằng chữ ký chứng minh sở hữu.
+  private async assertAddressNotOwnedByOthers(rows: DiplomaKind[]) {
+    const withAddress = rows as (DiplomaKind & { pubkey?: string | null })[];
+    const addresses = [
+      ...new Set(withAddress.map((row) => row.pubkey).filter(Boolean)),
+    ] as string[];
+    if (!addresses.length) return;
+    const owners = await this.users.find({
+      where: { recipientAddress: In(addresses) },
+    });
+    for (const row of withAddress) {
+      const owner = owners.find((u) => u.recipientAddress === row.pubkey);
+      if (owner && owner.id !== row.studentId) {
+        throw new BadRequestException(
+          `Địa chỉ nhận ${row.pubkey} đã được ${owner.studentCode ?? owner.username} đăng ký, không dùng cho ${row.studentCode}`,
+        );
+      }
+    }
+  }
+
+  // Chặn cấp thêm văn bằng cùng loại khi người học còn văn bằng hoặc phiếu chưa thu hồi, chưa bị từ chối.
+  private async assertNoActiveSameKind(
+    rows: DiplomaKind[],
+    repo: Repository<IssuedCertificate> = this.repo,
+    statuses: IssuanceStatus[] = ACTIVE_STATUSES,
+  ) {
+    const checked = rows.filter((row) => row.studentId);
+    const seen = new Set<string>();
+    for (const row of checked) {
+      const key = kindKey(row);
+      if (seen.has(key)) {
+        throw new ConflictException(
+          `Có hai phiếu cùng loại văn bằng cho ${row.studentCode}; mỗi người học chỉ được một phiếu`,
+        );
+      }
+      seen.add(key);
+    }
+    const studentIds = [...new Set(checked.map((row) => row.studentId!))];
+    if (!studentIds.length) return;
+    const ownIds = new Set(rows.map((row) => row.id).filter(Boolean));
+    const existing = await repo.find({
+      where: { studentId: In(studentIds), status: In(statuses) },
+    });
+    const clash = existing.filter(
+      (row) => !ownIds.has(row.id) && seen.has(kindKey(row)),
+    );
+    if (clash.length) {
+      const list = clash
+        .slice(0, 10)
+        .map(
+          (row) =>
+            `${row.studentCode} – ${row.diplomaNumber} (${STATUS_LABEL[row.status] ?? row.status})`,
+        )
+        .join(', ');
+      throw new ConflictException(
+        `Người học đã có văn bằng cùng loại chưa thu hồi: ${list}. Muốn cấp lại, hãy thu hồi văn bằng cũ hoặc từ chối phiếu đang chờ trước`,
+      );
+    }
   }
 
   private challengeSecret() {
@@ -236,8 +359,12 @@ export class IssuanceService {
       where: { diplomaNumber: dto.diplomaNumber },
     });
     if (duplicate) throw new ConflictException('Số hiệu văn bằng đã tồn tại');
+    const values = this.certificateValues(dto, student);
+    if (!student.recipientAddress)
+      await this.assertAddressNotOwnedByOthers([values]);
+    await this.assertNoActiveSameKind([values]);
     const row = this.repo.create({
-      ...this.certificateValues(dto, student),
+      ...values,
       requestedBy,
       status: 'pending_approval',
     });
@@ -294,16 +421,30 @@ export class IssuanceService {
           .join(', ')}`,
       );
     }
+    const values = items.map((dto) =>
+      this.certificateValues(
+        dto,
+        byCode.get(this.normalizeStudentCode(dto.studentCode))!,
+      ),
+    );
+    // Chỉ địa chỉ nhập tay cần tra chủ sở hữu; địa chỉ đã đăng ký là của chính người học.
+    await this.assertAddressNotOwnedByOthers(
+      values.filter(
+        (_, i) =>
+          !byCode.get(this.normalizeStudentCode(items[i].studentCode))!
+            .recipientAddress,
+      ),
+    );
+    await this.assertNoActiveSameKind(values);
     const requestBatchId = crypto.randomUUID();
-    const rows = items.map((dto) => {
-      const student = byCode.get(this.normalizeStudentCode(dto.studentCode))!;
-      return this.repo.create({
-        ...this.certificateValues(dto, student),
+    const rows = values.map((value) =>
+      this.repo.create({
+        ...value,
         requestedBy,
         requestBatchId,
         status: 'pending_approval' as IssuanceStatus,
-      });
-    });
+      }),
+    );
     const saved = await this.repo.save(rows, { chunk: 100 });
     await this.audit.logMany(
       saved.map((row) => ({
@@ -344,6 +485,25 @@ export class IssuanceService {
       if (invalid.length) {
         throw new BadRequestException(
           `Có ${invalid.length} phiếu không ở trạng thái chờ duyệt`,
+        );
+      }
+      // Phiếu lập trước khi có quy tắc, hoặc hai phiếu lập song song, vẫn có thể cùng chờ duyệt:
+      // khóa hồ sơ người học rồi kiểm tra lại, để hai lần duyệt đồng thời không cùng lọt.
+      const studentIds = [
+        ...new Set(rows.map((row) => row.studentId).filter(Boolean)),
+      ].sort();
+      if (studentIds.length) {
+        await manager
+          .getRepository(User)
+          .createQueryBuilder('student')
+          .setLock('pessimistic_write')
+          .where('student.id IN (:...studentIds)', { studentIds })
+          .orderBy('student.id', 'ASC')
+          .getMany();
+        await this.assertNoActiveSameKind(
+          rows,
+          manager.getRepository(IssuedCertificate),
+          ACTIVE_STATUSES.filter((status) => status !== 'pending_approval'),
         );
       }
       // Không tái sử dụng requestBatchId: một nhóm yêu cầu có thể được duyệt
@@ -517,7 +677,13 @@ export class IssuanceService {
     const rows = await this.repo.find({
       where: {
         studentId,
-        status: In(['issued', 'revocation_requested', 'revocation_pending', 'revocation_reconciliation_required', 'revoked'] as IssuanceStatus[]),
+        status: In([
+          'issued',
+          'revocation_requested',
+          'revocation_pending',
+          'revocation_reconciliation_required',
+          'revoked',
+        ] as IssuanceStatus[]),
       },
       order: { createdAt: 'DESC' },
     });

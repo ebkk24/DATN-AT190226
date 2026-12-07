@@ -33,6 +33,7 @@ function setup(student: Record<string, unknown> = baseStudent) {
     create: jest.fn((value) => ({ id: 'certificate-id', ...value })),
     save: jest.fn(async (value) => value),
     findOne: jest.fn(),
+    find: jest.fn(async () => []),
     query: jest.fn(async () => []),
   };
   const users = {

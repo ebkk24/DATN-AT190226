@@ -45,7 +45,7 @@ export function parseCsv(text: string): RecipientInput[] {
 }
 
 export default function BatchMaker() {
-  const [raw, setRaw] = useState(sample); const [message, setMessage] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [raw, setRaw] = useState(columns.join(",")); const [message, setMessage] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const [students, setStudents] = useState<StudentListItem[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => { api.listStudents().then(setStudents).catch(() => setStudents([])); }, []);
@@ -56,22 +56,21 @@ export default function BatchMaker() {
     try { first = (await api.nextDiplomaNumber(year)).diplomaNumber; } catch { /* dùng số mặc định */ }
     const rows = picked.map((code, i) => [code, "Bằng tốt nghiệp đại học", "An Toàn Thông Tin", "Đại học", "Giỏi", year, today, bump(first, i), "Chính quy", ""].join(","));
     setRaw([columns.join(","), ...rows].join("\n"));
-    setMessage(`Đã tạo ${rows.length} dòng CSV với số hiệu từ ${first}. Có thể sửa xếp loại, ngày cấp… trực tiếp trong ô bên dưới trước khi tạo phiếu.`);
+    setMessage(`Đã tạo ${rows.length} dòng, số hiệu bắt đầu từ ${first}. Có thể sửa trực tiếp trong ô CSV trước khi tạo phiếu.`);
   }
   const lineCount = useMemo(() => Math.max(0, raw.split(/\r?\n/).filter((line) => line.trim()).length - 1), [raw]);
   function downloadTemplate() { const blob = new Blob([sample + "\n"], { type: "text/csv;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "mau-cap-van-bang.csv"; a.click(); URL.revokeObjectURL(url); }
-  async function submit(event: React.FormEvent) { event.preventDefault(); setMessage(""); setError(""); setBusy(true); try { const recipients = parseCsv(raw); const result = await api.requestBatch(recipients); setMessage(`Đã lập ${result.count} phiếu trong lô ${result.batchId.slice(0, 8)} — chờ Checker duyệt.`); } catch (err) { setError(err instanceof Error ? err.message : "Không thể lập lô"); } finally { setBusy(false); } }
-  return <section className="page-section">
-    <div className="section-heading"><div><p className="eyebrow">MAKER · BATCH</p><h2>Lập phiếu theo lô CSV</h2><p className="muted">① Tích chọn sinh viên → ② bấm “Tạo CSV từ sinh viên đã chọn” (hoặc dán CSV) → ③ bấm Tạo phiếu. Các phiếu cùng lô được Checker duyệt cùng lúc và neo chung một giao dịch Bitcoin.</p></div><span className="count-badge">{lineCount}/500 bản ghi</span></div>
+  async function submit(event: React.FormEvent) { event.preventDefault(); setMessage(""); setError(""); setBusy(true); try { const recipients = parseCsv(raw); const result = await api.requestBatch(recipients); setMessage(`Đã lập ${result.count} phiếu trong lô ${result.batchId.slice(0, 8)} — chờ Checker duyệt.`); setPicked([]); setRaw(columns.join(",")); api.listStudents().then(setStudents).catch(() => undefined); } catch (err) { setError(err instanceof Error ? err.message : "Không thể lập lô"); } finally { setBusy(false); } }
+  return <>
     <form onSubmit={submit} className="card form-stack">
-      <div><span className="field-label">Chọn sinh viên cho lô (mặc định chỉ hiện người đã có khóa nhận; người chưa có khóa phải điền cột pubkey)</span>
+      <div><span className="field-label">Chọn sinh viên cho lô</span>
         <StudentPicker mode="multi" students={students} selected={picked} onChange={setPicked} keyOnlyDefault noDiplomaDefault />
       </div>
       <div className="form-actions"><button type="button" className="button secondary" onClick={() => void buildCsv()} disabled={!picked.length}>Tạo CSV từ sinh viên đã chọn</button><button type="button" className="button secondary" onClick={downloadTemplate}>Tải tệp CSV mẫu</button></div>
-      <label>Nội dung CSV<textarea rows={16} value={raw} onChange={(e) => setRaw(e.target.value)} spellCheck={false} required /></label>
-      <div className="hint">Thứ tự cột bắt buộc: <code>{columns.join(", ")}</code>. Cột pubkey để trống nếu người học đã đăng ký khóa nhận. Lỗi cú pháp được báo theo số dòng.</div>
+      <label>Nội dung CSV ({lineCount}/500 dòng)<textarea rows={12} value={raw} onChange={(e) => setRaw(e.target.value)} spellCheck={false} required /></label>
+      <div className="hint">Thứ tự cột: <code>{columns.join(", ")}</code>. Cột pubkey để trống nếu sinh viên đã đăng ký khóa nhận. Các phiếu cùng lô được duyệt cùng lúc và ghi chung một giao dịch Bitcoin.</div>
       <div className="form-actions"><button className="button primary" disabled={busy || lineCount === 0}>{busy ? "Đang tạo lô…" : `Tạo ${lineCount || ""} phiếu`}</button></div>
       {message && <div className="alert success">{message}</div>}{error && <div className="alert error">{error}</div>}
     </form>
-  </section>;
+  </>;
 }

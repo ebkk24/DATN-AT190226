@@ -10,7 +10,7 @@ import Overview from "./Overview";
 import Records from "./Records";
 import Users from "./Users";
 
-type Tab = "overview" | "maker" | "batch" | "checker" | "records" | "users" | "audit" | "demo";
+type Tab = "overview" | "maker" | "checker" | "records" | "users" | "audit" | "demo";
 type NavItem = { id: Tab; label: string; icon: IconName };
 
 // Maker: chuẩn bị dữ liệu (hồ sơ sinh viên, phiếu cấp, đề nghị thu hồi). Checker: phê duyệt và quản lý tài khoản nghiệp vụ.
@@ -18,7 +18,6 @@ const makerTabs: NavItem[] = [
   { id: "overview", label: "Tổng quan", icon: "overview" },
   { id: "users", label: "Hồ sơ sinh viên", icon: "users" },
   { id: "maker", label: "Lập phiếu", icon: "add" },
-  { id: "batch", label: "Lập theo lô", icon: "batch" },
   { id: "records", label: "Văn bằng", icon: "certificate" },
   { id: "audit", label: "Nhật ký", icon: "audit" },
 ];
@@ -31,6 +30,23 @@ const checkerTabs: NavItem[] = [
   { id: "audit", label: "Nhật ký", icon: "audit" },
   { id: "demo", label: "Dữ liệu demo", icon: "batch" },
 ];
+
+// Lập phiếu cho một sinh viên và lập theo lô dùng chung một mục menu, chuyển bằng nút chọn chế độ.
+function IssueRequest() {
+  const [mode, setMode] = useState<"single" | "batch">("single");
+  return (
+    <section className="page-section">
+      <div className="section-heading">
+        <h2>Lập phiếu cấp văn bằng</h2>
+        <div className="segmented" role="tablist" aria-label="Cách lập phiếu">
+          <button type="button" role="tab" aria-selected={mode === "single"} className={mode === "single" ? "active" : ""} onClick={() => setMode("single")}>Từng sinh viên</button>
+          <button type="button" role="tab" aria-selected={mode === "batch"} className={mode === "batch" ? "active" : ""} onClick={() => setMode("batch")}>Lập theo lô</button>
+        </div>
+      </div>
+      {mode === "single" ? <Maker /> : <BatchMaker />}
+    </section>
+  );
+}
 
 const roleLabels: Record<Role, string> = {
   maker: "Maker",
@@ -60,7 +76,6 @@ export default function AdminHome({
             <span>Cổng nghiệp vụ</span>
           </div>
         </div>
-        <p className="nav-caption">KHÔNG GIAN LÀM VIỆC</p>
         <nav className="sidebar-nav" aria-label="Điều hướng chính">
           {tabs.map((item) => (
             <button
@@ -98,9 +113,8 @@ export default function AdminHome({
         </header>
         <main>
           {tab === "overview" && <Overview role={role} />}
-          {tab === "maker" && role === "maker" && <Maker />}
-          {tab === "batch" && role === "maker" && <BatchMaker />}
-          {tab === "checker" && role === "checker" && <><Checker /><Records role="checker" preset="revocation_requested" /></>}
+          {tab === "maker" && role === "maker" && <IssueRequest />}
+          {tab === "checker" && role === "checker" && <div className="stacked-sections"><Checker /><Records role="checker" preset="revocation_requested" /></div>}
           {tab === "records" && <Records role={role} />}
           {tab === "users" && <Users role={role} />}
           {tab === "demo" && role === "checker" && <DemoData />}

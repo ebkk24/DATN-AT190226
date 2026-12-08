@@ -29,7 +29,7 @@ export default function DemoData() {
   }
 
   return <section className="page-section">
-    <div className="section-heading"><div><p className="eyebrow">CHECKER · TRÌNH DIỄN</p><h2>Dọn dữ liệu demo</h2><p className="muted">Đưa hệ thống về trạng thái sạch trước một lượt trình diễn.</p></div></div>
+    <div className="section-heading"><h2>Dọn dữ liệu demo</h2></div>
     {message && <div className="alert success">{message}</div>}{error && <div className="alert error">{error}</div>}
     <div className="card form-stack">
       <h3>Dữ liệu hiện có</h3>

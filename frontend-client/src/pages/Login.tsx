@@ -31,31 +31,25 @@ export default function Login({ onLogin }: { onLogin: (username: string, passwor
           </div>
         </div>
         <div className="login-brand-copy">
-          <p className="eyebrow light">BLOCKCERTS V3</p>
-          <h1>Văn bằng của bạn,<br />luôn sẵn sàng.</h1>
-          <p>Tra cứu, lưu trữ và tải chứng thư số đã được xác thực trên blockchain.</p>
+          <h1>CỔNG TRA CỨU<br />VĂN BẰNG SINH VIÊN</h1>
+          <p>Xem thông tin và tải văn bằng số do Học viện Kỹ thuật Mật mã cấp.</p>
         </div>
-        <div className="brand-benefits">
-          <div><Icon name="shield" /><span><strong>Tin cậy</strong><small>Chứng thư có bằng chứng toàn vẹn</small></span></div>
-          <div><Icon name="chain" /><span><strong>Minh bạch</strong><small>Dữ liệu phát hành được neo blockchain</small></span></div>
-        </div>
-        <p className="brand-footnote">Cổng dành riêng cho người nhận văn bằng</p>
+        <p className="brand-footnote">Blockcerts V3 · Bitcoin regtest</p>
       </aside>
 
       <main className="login-panel">
         <section className="login-card card">
-          <div className="mobile-brand"><span className="mini-brand">KMA</span><span>Hệ thống văn bằng số</span></div>
+          <div className="mobile-brand"><span className="mini-brand">KMA</span><span>Cổng tra cứu văn bằng sinh viên</span></div>
           <div className="portal-label"><Icon name="user" /> CỔNG SINH VIÊN</div>
-          <h2>Chào mừng trở lại</h2>
-          <p className="muted">Đăng nhập để quản lý văn bằng được cấp cho bạn.</p>
+          <h2>Đăng nhập</h2>
           <form onSubmit={submit} className="form-stack">
             <label>
-              Tài khoản sinh viên
+              Tên đăng nhập
               <input
                 autoComplete="username"
                 autoFocus
                 onChange={(event) => setUsername(event.target.value)}
-                placeholder="Nhập tài khoản"
+                placeholder="Nhập tên đăng nhập"
                 required
                 value={username}
               />
@@ -76,9 +70,8 @@ export default function Login({ onLogin }: { onLogin: (username: string, passwor
               {busy ? <><span className="spinner" /> Đang đăng nhập…</> : "Đăng nhập"}
             </button>
           </form>
-          <div className="security-note"><Icon name="shield" size={18} /><span>Phiên truy cập được bảo vệ bằng xác thực JWT.</span></div>
         </section>
-        <p className="login-copyright">© 2026 KMA Blockcerts · Cổng sinh viên</p>
+        <p className="login-copyright">© 2026 Học viện Kỹ thuật Mật mã</p>
       </main>
     </div>
   );

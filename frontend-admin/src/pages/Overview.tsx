@@ -17,14 +17,10 @@ const statusLabel: Record<IssuanceStatus, string> = {
 export default function Overview({ role }: { role: Role }) {
   const [records, setRecords] = useState<CertificateRecord[]>([]);
   const [userCount, setUserCount] = useState<number | null>(null);
-  const [auditCount, setAuditCount] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const jobs: Promise<unknown>[] = [
-      api.listAll().then(setRecords),
-      api.listAudit().then((logs) => setAuditCount(logs.length)),
-    ];
+    const jobs: Promise<unknown>[] = [api.listAll().then(setRecords)];
     if (role === "checker") {
       jobs.push(api.listUsers().then((users) => setUserCount(users.length)));
     }
@@ -43,27 +39,18 @@ export default function Overview({ role }: { role: Role }) {
   return (
     <section className="page-section">
       <div className="section-heading">
-        <div>
-          <p className="eyebrow">TỔNG QUAN</p>
-          <h2>Bảng điều khiển phát hành</h2>
-          <p className="muted">Số liệu trực tiếp từ PostgreSQL và hàng đợi nghiệp vụ.</p>
-        </div>
-        <span className="live-badge"><i /> Dữ liệu trực tiếp</span>
+        <h2>Tổng quan</h2>
+        <span className="count-badge">{records.length} hồ sơ{role === "checker" && userCount !== null ? ` · ${userCount} tài khoản` : ""}</span>
       </div>
       {error && <div className="alert error">{error}</div>}
       <div className="stats-grid">
-        <article className="stat-card card"><span>Chờ duyệt</span><strong>{stats.pending}</strong><small>Maker → Checker</small></article>
-        <article className="stat-card card"><span>Đang xử lý</span><strong>{stats.active}</strong><small>Queue / Worker</small></article>
-        <article className="stat-card card accent-card"><span>Đã phát hành</span><strong>{stats.issued}</strong><small>Neo blockchain</small></article>
-        <article className="stat-card card warning-card"><span>Đã thu hồi</span><strong>{stats.revoked}</strong><small>OP_RETURN</small></article>
-      </div>
-      <div className="summary-strip card">
-        <div><span>Tổng hồ sơ</span><strong>{records.length}</strong></div>
-        <div><span>Audit gần nhất</span><strong>{auditCount}</strong><small>tối đa 200 sự kiện</small></div>
-        {role === "checker" && <div><span>Tài khoản</span><strong>{userCount ?? "…"}</strong></div>}
+        <article className="stat-card card"><span>Chờ duyệt</span><strong>{stats.pending}</strong></article>
+        <article className="stat-card card"><span>Đang phát hành</span><strong>{stats.active}</strong></article>
+        <article className="stat-card card accent-card"><span>Đã cấp</span><strong>{stats.issued}</strong></article>
+        <article className="stat-card card warning-card"><span>Đã thu hồi</span><strong>{stats.revoked}</strong></article>
       </div>
       <div className="card table-card">
-        <div className="card-title-row"><h3>Hồ sơ gần đây</h3><span className="muted small">10 bản ghi mới nhất</span></div>
+        <div className="card-title-row"><h3>10 hồ sơ gần nhất</h3></div>
         <div className="table-scroll">
           <table>
             <thead><tr><th>Người nhận</th><th>Trạng thái</th><th>Maker</th><th>Checker</th><th>Thời gian</th></tr></thead>

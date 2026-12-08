@@ -429,7 +429,7 @@ describe('IssuanceService student identity mapping', () => {
 
     it('từ chối lập phiếu khi người học còn văn bằng cùng loại chưa thu hồi', async () => {
       const { service, repo } = setup();
-      repo.find.mockResolvedValue([issued]);
+      repo.find.mockResolvedValue([issued] as never);
       await expect(service.request(dto(), 'maker-a')).rejects.toThrow(
         /KMA-2027-0001 \(đã cấp\)/,
       );
@@ -438,7 +438,9 @@ describe('IssuanceService student identity mapping', () => {
 
     it('vẫn cho lập văn bằng khác loại, ví dụ khác trình độ đào tạo', async () => {
       const { service, repo } = setup();
-      repo.find.mockResolvedValue([{ ...issued, educationLevel: 'Thạc sĩ' }]);
+      repo.find.mockResolvedValue([
+        { ...issued, educationLevel: 'Thạc sĩ' },
+      ] as never);
       await expect(service.request(dto(), 'maker-a')).resolves.toEqual(
         expect.objectContaining({ status: 'pending_approval' }),
       );

@@ -46,11 +46,7 @@ export default function Audit() {
   return (
     <section className="page-section">
       <div className="section-heading">
-        <div>
-          <p className="eyebrow">AUDIT TRAIL</p>
-          <h2>Nhật ký hệ thống</h2>
-          <p className="muted">Ai làm gì, trên đối tượng nào và vào thời điểm nào.</p>
-        </div>
+        <h2>Nhật ký hệ thống</h2>
         <span className="count-badge">{filtered.length} sự kiện</span>
       </div>
       <div className="toolbar card">

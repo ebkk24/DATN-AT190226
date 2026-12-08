@@ -33,7 +33,7 @@ export default function StudentPicker({ students, selected, mode, onPick, onChan
 
   return <div className="student-search">
     <div className="student-search-bar">
-      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo mã sinh viên hoặc họ tên (gõ không dấu cũng được)…" aria-label="Tìm sinh viên" />
+      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo mã sinh viên hoặc họ tên…" aria-label="Tìm sinh viên" />
       <select value={cohort} onChange={(e) => setCohort(e.target.value)} aria-label="Lọc theo niên khóa">
         <option value="">Tất cả niên khóa</option>
         {cohorts.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -57,8 +57,10 @@ export default function StudentPicker({ students, selected, mode, onPick, onChan
           <strong className="mono">{s.studentCode}</strong>
           <span className="student-name">{s.recipientName}</span>
           <span className="muted">{s.cohort || ""}</span>
-          {s.hasRecipientKey ? <span className="key-chip ok">đã có khóa nhận</span> : <span className="key-chip warn">chưa có khóa nhận</span>}
-          {s.activeDiplomas?.length ? <span className="key-chip warn" title="Văn bằng chưa thu hồi; muốn cấp lại phải thu hồi văn bằng cũ trước">đang có {s.activeDiplomas.join(", ")}</span> : null}
+          <span className="student-chips">
+            {s.hasRecipientKey ? <span className="key-chip ok">đã có khóa nhận</span> : <span className="key-chip warn">chưa có khóa nhận</span>}
+            {s.activeDiplomas?.length ? <span className="key-chip warn diploma" title={`Văn bằng chưa thu hồi; muốn cấp lại phải thu hồi văn bằng cũ trước:\n${s.activeDiplomas.join("\n")}`}>{s.activeDiplomas.length > 2 ? `đang có ${s.activeDiplomas.length} văn bằng` : `đang có ${s.activeDiplomas.join(", ")}`}</span> : null}
+          </span>
         </>;
         return mode === "multi"
           ? <label key={s.studentCode} className={`student-row${on ? " selected" : ""}`} role="listitem"><input type="checkbox" checked={on} onChange={() => toggle(s.studentCode)} />{body}</label>

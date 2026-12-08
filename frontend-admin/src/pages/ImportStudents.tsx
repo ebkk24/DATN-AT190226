@@ -54,7 +54,7 @@ export default function ImportStudents({ onDone }: { onDone: () => void }) {
   return <div className="card form-stack import-card">
     <div className="import-head">
       <div><h3>Nhập danh sách sinh viên từ Excel/CSV</h3>
-        <p className="muted">Mỗi dòng tạo một tài khoản Student kèm hồ sơ gốc. Cột bắt buộc: Mã sinh viên, Họ và tên, Ngày sinh, Email, Niên khóa; cột Tên đăng nhập để trống thì dùng mã sinh viên viết thường. Mật khẩu ban đầu do máy chủ sinh ngẫu nhiên.</p></div>
+        <p className="muted">Cột bắt buộc: Mã sinh viên, Họ và tên, Ngày sinh, Email, Niên khóa. Bỏ trống Tên đăng nhập thì dùng mã sinh viên viết thường; mật khẩu ban đầu do máy chủ sinh ngẫu nhiên.</p></div>
       <button type="button" className="button secondary" onClick={() => download("mau-danh-sach-sinh-vien.csv", TEMPLATE)}>Tải tệp mẫu</button>
     </div>
     <label className="file-pick">Chọn tệp .xlsx hoặc .csv (tối đa 500 dòng)<input type="file" accept=".xlsx,.csv" onChange={(e) => void choose(e.target.files?.[0])} /></label>
@@ -73,7 +73,7 @@ export default function ImportStudents({ onDone }: { onDone: () => void }) {
     </div>}
     {check && !check.errors.length && <div className="form-actions"><button type="button" className="button primary" disabled={busy || !check.valid} onClick={() => void submit()}>{busy ? "Đang nhập…" : `Nhập ${check.valid} sinh viên`}</button></div>}
     {result && <div className="alert success">
-      Đã tạo {result.created.length} tài khoản Student{result.skipped.length ? `, bỏ qua ${result.skipped.length} mã đã có` : ""}. Tệp mật khẩu ban đầu đã được tải về — giao cho từng sinh viên và không chia sẻ công khai.
+      Đã tạo {result.created.length} tài khoản sinh viên{result.skipped.length ? `, bỏ qua ${result.skipped.length} mã đã có` : ""}. Tệp mật khẩu ban đầu đã được tải về — giao cho từng sinh viên và không chia sẻ công khai.
       {result.created.length > 0 && <div className="form-actions"><button type="button" className="button secondary small-button" onClick={() => savePasswords(result)}>Tải lại tệp mật khẩu</button></div>}
     </div>}
   </div>;

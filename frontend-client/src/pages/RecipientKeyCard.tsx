@@ -48,18 +48,11 @@ export default function RecipientKeyCard({ username }: { username: string }) {
         <strong>Khóa nhận văn bằng</strong>
         {info?.address ? (
           <>
-            <span className="muted">Địa chỉ nhận đã đăng ký; Maker sẽ dùng địa chỉ này khi lập phiếu cho bạn.</span>
+            <span className="muted">Địa chỉ nhận đã đăng ký:</span>
             <code className="mono">{info.address}</code>
           </>
         ) : (
-          <>
-            <span className="muted">Chưa có khóa nhận. Cần làm một lần trước khi Maker lập phiếu cho bạn:</span>
-            <ol className="key-steps">
-              <li>Bấm <strong>Tạo khóa nhận văn bằng</strong>: trình duyệt sinh cặp khóa và tự tải về tệp sao lưu khóa riêng (.json).</li>
-              <li>Hệ thống ký một chuỗi thử thách bằng khóa riêng để chứng minh sở hữu; máy chủ chỉ nhận khóa công khai và địa chỉ.</li>
-              <li>Khi thấy địa chỉ nhận hiện ở đây là xong; Maker sẽ thấy bạn “đã có khóa nhận” khi lập phiếu.</li>
-            </ol>
-          </>
+          <span className="muted">Chưa đăng ký. Khi tạo khóa, trình duyệt sinh cặp khóa, tải tệp sao lưu khóa riêng (.json) về máy và chỉ gửi khóa công khai lên hệ thống. Cần tạo khóa trước khi được lập phiếu cấp văn bằng.</span>
         )}
         {message && <div className="alert success" role="status">{message}</div>}
         {error && <div className="alert error" role="alert">{error}</div>}

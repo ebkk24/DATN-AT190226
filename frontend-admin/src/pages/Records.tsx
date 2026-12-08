@@ -62,7 +62,8 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
 
   function requestRevocation(record: CertificateRecord) {
     const reason = window.prompt(`Lý do đề nghị thu hồi văn bằng ${record.diplomaNumber || ""} của ${record.recipientName}:`, "");
-    if (!reason || reason.trim().length < 3) return;
+    if (reason === null) return;
+    if (reason.trim().length < 3) { setMessage(""); setError("Lý do đề nghị thu hồi cần ít nhất 3 ký tự."); return; }
     void run(record, async () => {
       await api.requestRevocation(record.id, reason.trim());
       return "Đã gửi đề nghị thu hồi — chờ Checker duyệt. Văn bằng vẫn hợp lệ cho tới khi được duyệt.";
@@ -154,17 +155,17 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
     return "—";
   }
 
-  const heading = preset === "revocation_requested"
-    ? { eyebrow: "CHECKER · THU HỒI", title: "Đề nghị thu hồi chờ duyệt", note: "Maker đề nghị kèm lý do; Checker duyệt để ghi giao dịch REVOKE lên blockchain, hoặc từ chối." }
-    : role === "maker"
-      ? { eyebrow: "VĂN BẰNG", title: "Văn bằng do tôi lập phiếu", note: "Theo dõi trạng thái phát hành; đề nghị thu hồi khi có sai sót (Checker sẽ duyệt)." }
-      : { eyebrow: "VĂN BẰNG", title: "Danh sách phát hành", note: "Theo dõi trạng thái, giao dịch neo và lịch sử thu hồi." };
+  const title = preset === "revocation_requested"
+    ? "Đề nghị thu hồi chờ duyệt"
+    : role === "maker" ? "Văn bằng do tôi lập phiếu" : "Danh sách văn bằng";
+  // Bảng chỉ vẽ tối đa 200 dòng để trang không chậm khi có hàng nghìn bản ghi; dùng ô tìm kiếm để thu hẹp.
+  const shown = filtered.slice(0, 200);
 
   return (
     <section className="page-section">
       <div className="section-heading">
-        <div><p className="eyebrow">{heading.eyebrow}</p><h2>{heading.title}</h2><p className="muted">{heading.note}</p></div>
-        <span className="count-badge">{filtered.length}/{records.length}</span>
+        <h2>{title}</h2>
+        <span className="count-badge">{filtered.length > shown.length ? `Hiện ${shown.length}/${filtered.length}` : `${filtered.length}/${records.length}`}</span>
       </div>
       <div className="toolbar card wrap-toolbar">
         <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên, mã, certUid hoặc txid…" />
@@ -206,7 +207,7 @@ export default function Records({ role, preset }: { role: Role; preset?: Issuanc
             </thead>
             <tbody>
               {!filtered.length && <tr><td colSpan={showBatchSelect ? 8 : 7}><div className="empty-state compact">{preset === "revocation_requested" ? "Không có đề nghị thu hồi nào đang chờ." : "Không tìm thấy văn bằng phù hợp."}</div></td></tr>}
-              {filtered.map((record) => (
+              {shown.map((record) => (
                 <tr key={record.id}>
                   {showBatchSelect && (
                     <td>

@@ -63,7 +63,7 @@ export default function Checker() {
     setError("");
     try {
       const result = await api.approveBatch(ids);
-      setMessage(`Đã duyệt ${result.count} phiếu, job batch #${result.jobId}.`);
+      setMessage(`Đã duyệt ${result.count} phiếu và chuyển sang hàng đợi phát hành.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Duyệt lô thất bại");
@@ -90,11 +90,7 @@ export default function Checker() {
   return (
     <section className="page-section">
       <div className="section-heading">
-        <div>
-          <p className="eyebrow">CHECKER</p>
-          <h2>Kiểm tra và phê duyệt</h2>
-          <p className="muted">Chỉ phiếu đã duyệt mới được đưa vào hàng đợi blockchain.</p>
-        </div>
+        <h2>Phiếu cấp văn bằng chờ duyệt</h2>
         <button className="button secondary" onClick={() => void load()} disabled={busy}>
           Làm mới
         </button>

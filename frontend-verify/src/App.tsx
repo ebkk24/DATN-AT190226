@@ -5,19 +5,19 @@ import Icon from "./components/Icon";
 const resultCopy: Record<string, { title: string; description: string }> = {
   VALID: {
     title: "Văn bằng hợp lệ",
-    description: "Chữ ký, Merkle proof và giao dịch neo blockchain đã được xác thực.",
+    description: "Nội dung văn bằng, Merkle proof và giao dịch neo trên blockchain đều khớp.",
   },
   REVOKED: {
     title: "Văn bằng đã bị thu hồi",
-    description: "Chứng thư từng được phát hành nhưng hiện không còn hiệu lực.",
+    description: "Văn bằng đã được cấp nhưng đã bị thu hồi, không còn hiệu lực.",
   },
   INVALID: {
     title: "Văn bằng không hợp lệ",
-    description: "Nội dung chứng thư không hợp lệ hoặc bằng chứng blockchain không khớp.",
+    description: "Nội dung văn bằng đã bị thay đổi hoặc không khớp với bằng chứng trên blockchain.",
   },
   INDETERMINATE: {
     title: "Chưa thể kết luận",
-    description: "Quá trình xác minh chưa hoàn tất do lỗi hạ tầng hoặc trạng thái đang được đối soát. Đây không phải kết luận văn bằng không hợp lệ.",
+    description: "Chưa xác minh xong do lỗi kết nối hoặc trạng thái đang được đối soát. Kết quả này không có nghĩa là văn bằng không hợp lệ.",
   },
 };
 
@@ -101,44 +101,30 @@ export default function App() {
         <div className="container header-content">
           <div className="brand-lockup">
             <div className="brand-mark">KMA</div>
-            <div><strong>HỆ THỐNG VĂN BẰNG SỐ</strong><span>Xác minh công khai</span></div>
+            <div><strong>HỌC VIỆN KỸ THUẬT MẬT MÃ</strong><span>Hệ thống văn bằng số</span></div>
           </div>
-          <span className="public-badge"><Icon name="shield" size={17} /> Không cần đăng nhập</span>
         </div>
       </header>
 
       <main>
         <section className="verify-hero">
           <div className="container">
-            <div className="hero-icon"><Icon name="search" size={30} /></div>
-            <p className="eyebrow">XÁC MINH CÔNG KHAI</p>
-            <h1>Kiểm tra văn bằng số</h1>
-            <p>Đối chiếu tính toàn vẹn, trạng thái phát hành và bằng chứng blockchain của chứng thư Blockcerts V3.</p>
+            <h1>CỔNG XÁC MINH VĂN BẰNG</h1>
+            <p>Kiểm tra tính toàn vẹn, Merkle proof, giao dịch neo trên blockchain và trạng thái thu hồi của văn bằng số (Blockcerts V3).</p>
           </div>
         </section>
 
         <section className="container verify-layout">
-          <aside className="guide-card card">
-            <p className="eyebrow">CÁCH THỰC HIỆN</p>
-            <h2>Ba bước xác minh</h2>
-            <ol className="steps">
-              <li><span>1</span><div><strong>Chọn chứng thư</strong><p>Tải lên tệp JSON do người nhận cung cấp.</p></div></li>
-              <li><span>2</span><div><strong>Kiểm tra nội dung</strong><p>Có thể xem lại hoặc dán trực tiếp JSON vào biểu mẫu.</p></div></li>
-              <li><span>3</span><div><strong>Nhận kết quả</strong><p>Hệ thống đối chiếu Merkle proof và trạng thái thu hồi.</p></div></li>
-            </ol>
-            <div className="trust-note"><Icon name="chain" /><div><strong>Xác minh độc lập</strong><p>Không cần tài khoản và không làm thay đổi nội dung chứng thư.</p></div></div>
-          </aside>
-
           <section className="verify-card card">
             <div className="card-heading">
-              <div><p className="eyebrow">CHỨNG THƯ BLOCKCERTS</p><h2>Nội dung cần xác minh</h2></div>
+              <h2>Tệp văn bằng cần xác minh</h2>
               {text && <button className="reset-button" onClick={reset} type="button"><Icon name="reset" size={17} /> Làm lại</button>}
             </div>
             <form className="verify-form" onSubmit={check}>
               <input accept=".json,application/json" className="visually-hidden" onChange={(event) => void loadFile(event)} ref={fileInput} type="file" />
               <button className="upload-zone" onClick={() => fileInput.current?.click()} type="button">
                 <span className="upload-icon"><Icon name="upload" /></span>
-                <span><strong>{fileName || "Chọn tệp chứng thư JSON"}</strong><small>{fileName ? "Tệp đã sẵn sàng để xác minh" : "Tối đa 2 MB · định dạng .json"}</small></span>
+                <span><strong>{fileName || "Chọn tệp văn bằng (.json)"}</strong><small>Tối đa 2 MB</small></span>
                 <span className="choose-label">Chọn tệp</span>
               </button>
               <div className="separator"><span>hoặc dán nội dung</span></div>
@@ -152,7 +138,6 @@ export default function App() {
                 spellCheck={false}
                 value={text}
               />
-              <div className="form-meta"><span><Icon name="file" size={15} /> {text.length.toLocaleString("vi-VN")} ký tự</span><span>Dữ liệu được gửi qua kết nối hiện tại</span></div>
               {error && <div className="alert error" role="alert">{error}</div>}
               <button className="button primary verify-button" disabled={busy || !text.trim()} type="submit">
                 {busy ? <><span className="spinner" /> Đang đối chiếu…</> : <><Icon name="search" /> Xác minh văn bằng</>}
@@ -191,14 +176,9 @@ export default function App() {
           </section>
         </section>
 
-        <section className="container assurance-strip" aria-label="Các lớp kiểm tra">
-          <div><Icon name="file" /><span><strong>Toàn vẹn chứng thư</strong><small>Kiểm tra nội dung JSON</small></span></div>
-          <div><Icon name="chain" /><span><strong>Merkle proof</strong><small>Đối chiếu bằng chứng lô</small></span></div>
-          <div><Icon name="clock" /><span><strong>Trạng thái hiệu lực</strong><small>Kiểm tra dữ liệu thu hồi</small></span></div>
-        </section>
       </main>
 
-      <footer className="portal-footer"><div className="container"><span>© 2026 Học viện Kỹ thuật Mật mã</span><span>Blockcerts V3 · Bitcoin blockchain</span></div></footer>
+      <footer className="portal-footer"><div className="container"><span>© 2026 Học viện Kỹ thuật Mật mã</span></div></footer>
     </div>
   );
 }

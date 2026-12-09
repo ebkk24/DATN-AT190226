@@ -56,11 +56,13 @@ const business = {
   trainingMode: "Chính quy",
 };
 // Hồi quy: hai lần duyệt từng phần của cùng một nhóm yêu cầu phải tạo hai lô phát hành riêng.
-const partialRecipients = [0, 1].map((index) => ({
+// Hai phiếu khác trình độ đào tạo để không vướng quy tắc một văn bằng cùng loại còn hiệu lực.
+const partialRecipients = ["Thạc sĩ", "Tiến sĩ"].map((educationLevel, index) => ({
   studentCode: accounts.student.studentCode,
   pubkey: process.env.ISSUING_ADDRESS,
   identity: `partial-${index}-${accounts.runId}@example.invalid`,
   ...business,
+  educationLevel,
   diplomaNumber: `KMA-PARTIAL-${index}-${Date.now()}`,
 }));
 const partialRequest = await call("/api/issue/batch/request", {

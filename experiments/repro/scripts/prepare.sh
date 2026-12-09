@@ -112,6 +112,16 @@ if [[ ! -s "$PROJECT/storage/credentials/pk_issuer.txt" ]]; then
   sed -i "s/^ISSUING_ADDRESS=.*/ISSUING_ADDRESS=$issuer/" "$ENV_FILE" "$PROJECT/.env"
 else
   issuer="$(grep '^ISSUING_ADDRESS=' "$ENV_FILE" | cut -d= -f2-)"
+  # Khóa còn trong runtime nhưng volume Bitcoin có thể vừa tạo lại: cấp lại UTXO và ví đào khối khi chuỗi còn trống.
+  CLI=(docker exec datn-repro-bitcoin-core /opt/bitcoin-31.1/bin/bitcoin-cli -regtest -rpcuser="$BITCOIN_RPC_USER" -rpcpassword="$BITCOIN_RPC_PASSWORD")
+  if (( $("${CLI[@]}" getblockcount) < 101 )); then
+    echo "[4/8] Chuỗi regtest kiểm thử mới tạo: cấp lại UTXO cho địa chỉ phát hành"
+    "${CLI[@]}" generatetoaddress 101 "$issuer" >/dev/null
+    if ! "${CLI[@]}" listwalletdir | grep -q '"blockcerts_issuer"'; then
+      "${CLI[@]}" -named createwallet wallet_name=blockcerts_issuer descriptors=true load_on_startup=false >/dev/null
+      "${CLI[@]}" unloadwallet blockcerts_issuer false >/dev/null
+    fi
+  fi
 fi
 export ISSUING_ADDRESS="$issuer"
 

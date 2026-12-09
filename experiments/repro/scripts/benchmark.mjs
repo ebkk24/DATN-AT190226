@@ -40,7 +40,8 @@ assert(report.sourceTreeSha256 === sourceManifest.treeSha256, "Benchmark hiện 
 if (report.runs.some((x) => x.size === size && x.repeat === repeat && x.passed)) { console.log(JSON.stringify({ skipped: true, size, repeat })); process.exit(0); }
 const maker = await login(accounts.maker); const checker = await login(accounts.checker);
 const code = `repro-${accounts.runId}-n${size}-r${repeat}`;
-const recipients = Array.from({ length: size }, (_, i) => ({ studentCode: accounts.student.studentCode, pubkey: process.env.ISSUING_ADDRESS, identity: `${code}-${i + 1}@example.invalid`, degreeName: "Bằng tốt nghiệp đại học", major: "An Toàn Thông Tin", educationLevel: "Đại học", graduationRank: "Giỏi", graduationYear: 2026, issueDate: "2026-09-25", diplomaNumber: `KMA-${accounts.runId}-N${size}-R${repeat}-${String(i+1).padStart(4,"0")}`, trainingMode: "Chính quy" }));
+// Mỗi bản ghi mang tên văn bằng riêng để một Holder thử nghiệm nhận được cả lô mà không vướng quy tắc một văn bằng cùng loại.
+const recipients = Array.from({ length: size }, (_, i) => ({ studentCode: accounts.student.studentCode, pubkey: process.env.ISSUING_ADDRESS, identity: `${code}-${i + 1}@example.invalid`, degreeName: `Bằng tốt nghiệp đại học (thực nghiệm ${code}-${i + 1})`, major: "An Toàn Thông Tin", educationLevel: "Đại học", graduationRank: "Giỏi", graduationYear: 2026, issueDate: "2026-09-25", diplomaNumber: `KMA-${accounts.runId}-N${size}-R${repeat}-${String(i+1).padStart(4,"0")}`, trainingMode: "Chính quy" }));
 const blockBefore = bcli("getblockcount"); const totalStart = Date.now(); sample(); const timer = setInterval(sample, 1000);
 let run;
 try {

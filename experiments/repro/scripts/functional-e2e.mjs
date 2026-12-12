@@ -40,6 +40,7 @@ async function confirmations(txid) {
   const out = execFileSync("docker", ["exec", "datn-repro-bitcoin-core", "/opt/bitcoin-31.1/bin/bitcoin-cli", "-regtest", `-rpcuser=${process.env.BITCOIN_RPC_USER}`, `-rpcpassword=${process.env.BITCOIN_RPC_PASSWORD}`, "getrawtransaction", txid, "true"], { encoding: "utf8" });
   return JSON.parse(out).confirmations || 0;
 }
+const admin = await login(accounts.admin);
 const checker = await login(accounts.checker);
 const maker = await login(accounts.maker);
 const student = await login(accounts.student);
@@ -89,8 +90,27 @@ const otherMakerAccount = {
   password: `Local-E2E-${Date.now()}!`,
   role: "maker",
 };
-const createOtherMaker = await call("/api/admin/users", { method: "POST", token: checker, body: otherMakerAccount });
-assert(createOtherMaker.status === 201, `Tạo Maker B lỗi ${createOtherMaker.status}`);
+// Tách nhiệm vụ: Checker và Maker không tạo được tài khoản nghiệp vụ; chỉ Admin tạo được.
+const checkerCreate = await call("/api/admin/users", { method: "POST", token: checker, body: otherMakerAccount });
+assert(checkerCreate.status === 403, `Checker tạo tài khoản phải 403, nhận ${checkerCreate.status}`);
+const checkerRegister = await call("/api/auth/register", { method: "POST", token: checker, body: otherMakerAccount });
+assert(checkerRegister.status === 403, `Checker gọi /api/auth/register phải 403, nhận ${checkerRegister.status}`);
+const checkerUsers = await call("/api/admin/users", { token: checker });
+assert(checkerUsers.status === 403, `Checker xem danh sách tài khoản phải 403, nhận ${checkerUsers.status}`);
+const makerCreateMaker = await call("/api/admin/users", { method: "POST", token: maker, body: otherMakerAccount });
+assert(makerCreateMaker.status === 403, `Maker tạo tài khoản Maker phải 403, nhận ${makerCreateMaker.status}`);
+const adminCreateStudent = await call("/api/admin/users", { method: "POST", token: admin, body: { ...otherMakerAccount, role: "student", studentCode: `ADM-${Date.now()}`, recipientName: "Không hợp lệ", dateOfBirth: "2004-01-01", email: "x@example.invalid", cohort: "2022 - 2027" } });
+assert(adminCreateStudent.status === 403, `Admin tạo Student phải 403, nhận ${adminCreateStudent.status}`);
+const adminCreateAdmin = await call("/api/admin/users", { method: "POST", token: admin, body: { ...otherMakerAccount, role: "admin" } });
+assert(adminCreateAdmin.status === 400, `Admin tạo Admin qua API phải 400, nhận ${adminCreateAdmin.status}`);
+const adminList = await call("/api/issue", { token: admin });
+assert(adminList.status === 403, `Admin đọc danh sách văn bằng phải 403, nhận ${adminList.status}`);
+const adminApprove = await call(`/api/issue/${id}/approve`, { method: "POST", token: admin, body: {} });
+assert(adminApprove.status === 403, `Admin duyệt phiếu phải 403, nhận ${adminApprove.status}`);
+const adminUsers = await call("/api/admin/users", { token: admin });
+assert(adminUsers.status === 200 && Array.isArray(adminUsers.body) && !adminUsers.body.some((u) => u.role === "student"), "Admin không được thấy tài khoản sinh viên");
+const createOtherMaker = await call("/api/admin/users", { method: "POST", token: admin, body: otherMakerAccount });
+assert(createOtherMaker.status === 201, `Admin tạo Maker B lỗi ${createOtherMaker.status}`);
 const otherMaker = await login(otherMakerAccount);
 const otherMakerList = await call("/api/issue", { token: otherMaker });
 assert(otherMakerList.status === 200 && Array.isArray(otherMakerList.body) && !otherMakerList.body.some((x) => x.id === id), "Maker B liệt kê được yêu cầu của Maker A");
@@ -228,6 +248,7 @@ const result = {
   completedAt: new Date().toISOString(),
   partialApproval: { requestBatchId: partialRequestBatchId, issuanceBatchIds: [partialFirstIssuance, partialSecondIssuance], distinct: true },
   issuance: { id, certUid: row.certUid, txid: row.txid, merkleRoot: row.merkleRoot, seconds: issueSeconds, confirmations: await confirmations(row.txid), profile: certificate.proof.verificationMethod },
+  separationOfDuties: { checkerCreateUser: checkerCreate.status, checkerRegister: checkerRegister.status, checkerListUsers: checkerUsers.status, makerCreateMaker: makerCreateMaker.status, adminCreateStudent: adminCreateStudent.status, adminCreateAdmin: adminCreateAdmin.status, adminListCertificates: adminList.status, adminApprove: adminApprove.status, adminCreateMaker: createOtherMaker.status },
   rbac: { makerSelfApprove: makerApprove.status, otherMakerListVisible: otherMakerList.body.some((x) => x.id === id), otherMakerRead: otherMakerRead.status, otherMakerAuditVisible: otherMakerAudit.body.some((x) => x.targetId === id), studentRevoke: studentRevoke.status, makerRevoke: makerRevoke.status, checkerWithoutRequest: checkerWithoutRequest.status, studentRevokeRequest: studentRequest.status, otherMakerRevokeRequest: otherMakerRequest.status, makerRevokeRequest: revokeRequest.status, checkerReject: rejectRevoke.status, checkerRevoke: revoked.status },
   verification: { original: original.body.status, tampered, duringRevocationRequest: duringRequest.body.status, afterRevoke: afterRevoke.body.status, afterRevokeVerifierStep: afterRevoke.body.certificateVerification?.status, afterDatabaseLoss: { status: afterDatabaseLoss.body.status, source: afterDatabaseLoss.body.revocationSource, txid: afterDatabaseLoss.body.revocationTxid, verifierStep: afterDatabaseLoss.body.certificateVerification?.status, listedFromChain: true } },
   revocation: { txid: revoked.body.revocationTxid, confirmations: revokeConfirmations, listed: true, publicReasonIsGeneric: true },
@@ -238,4 +259,4 @@ const result = {
 };
 const out = path.join(runtime, "results/functional-e2e.json");
 fs.writeFileSync(out, JSON.stringify(result, null, 2));
-console.log(JSON.stringify({ passed: true, id, issueSeconds, original: result.verification.original, tampered, afterRevoke: result.verification.afterRevoke, rbac: result.rbac, sameNameIsolation: result.holder.sameNameIsolation, auditActions: result.audit.map((x) => x.action) }));
+console.log(JSON.stringify({ passed: true, id, issueSeconds, original: result.verification.original, tampered, afterRevoke: result.verification.afterRevoke, rbac: result.rbac, separationOfDuties: result.separationOfDuties, sameNameIsolation: result.holder.sameNameIsolation, auditActions: result.audit.map((x) => x.action) }));

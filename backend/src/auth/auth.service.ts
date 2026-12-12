@@ -26,12 +26,16 @@ export class AuthService {
   }
 
   // Phân tách nhiệm vụ: Maker chỉ tạo tài khoản Student; Checker chỉ tạo tài khoản Maker/Checker.
-  async register(dto: RegisterDto, createdBy: string, creatorRole = 'checker') {
+  // Phân tách nhiệm vụ: Admin chỉ tạo Maker/Checker; Maker chỉ tạo Student; Checker không tạo tài khoản.
+  async register(dto: RegisterDto, createdBy: string, creatorRole: string) {
     if (creatorRole === 'maker' && dto.role !== 'student') {
       throw new ForbiddenException('Maker chỉ được tạo tài khoản sinh viên');
     }
-    if (creatorRole === 'checker' && dto.role === 'student') {
+    if (creatorRole === 'admin' && dto.role === 'student') {
       throw new ForbiddenException('Hồ sơ sinh viên do Maker quản lý');
+    }
+    if (creatorRole !== 'maker' && creatorRole !== 'admin') {
+      throw new ForbiddenException('Vai trò này không được tạo tài khoản');
     }
     const studentCode =
       dto.role === 'student'

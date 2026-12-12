@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Role, type UserRecord } from "../api";
 import ImportStudents from "./ImportStudents";
 import { fold } from "../components/sheet";
-const roleLabel: Record<Role, string> = { maker: "Maker — lập phiếu", checker: "Checker — kiểm duyệt", student: "Sinh viên — người nhận" };
+const roleLabel: Record<Role, string> = { maker: "Maker — lập phiếu", checker: "Checker — kiểm duyệt", student: "Sinh viên — người nhận", admin: "Quản trị hệ thống" };
 type Profile = { recipientName: string; dateOfBirth: string; email: string; cohort: string };
 const blank: Profile = { recipientName: "", dateOfBirth: "", email: "", cohort: "" };
 
@@ -22,13 +22,13 @@ export default function Users({ role: viewer }: { role: Role }) {
   function startEdit(user:UserRecord){setEditing(user);setEditProfile({recipientName:user.recipientName||"",dateOfBirth:user.dateOfBirth||"",email:user.email||"",cohort:user.cohort||""});setMessage("");setError("");window.setTimeout(()=>document.getElementById("edit-profile")?.scrollIntoView({behavior:"smooth",block:"center"}),0);}
   async function saveEdit(event:React.FormEvent){event.preventDefault();if(!editing)return;setBusy(true);try{await api.updateStudentProfile(editing.id,editProfile);setMessage(`Đã cập nhật hồ sơ ${editing.studentCode}. Văn bằng đã cấp không thay đổi.`);setEditing(null);await load();}catch(err){setError(err instanceof Error?err.message:"Không thể cập nhật hồ sơ");}finally{setBusy(false);}}
   return <section className="page-section">
-    <div className="section-heading"><h2>{viewer==="maker"?"Hồ sơ sinh viên":"Tài khoản"}</h2><span className="count-badge">{users.length} tài khoản</span></div>
+    <div className="section-heading"><h2>{viewer==="maker"?"Hồ sơ sinh viên":"Tài khoản nghiệp vụ"}</h2><span className="count-badge">{users.length} tài khoản</span></div>
     {message&&<div className="alert success">{message}</div>}{error&&<div className="alert error">{error}</div>}
     {viewer==="maker"&&<ImportStudents onDone={() => void load()} />}
     <div className="two-column-layout">
       <form onSubmit={submit} className="card form-stack sticky-card"><h3>{viewer==="maker"?"Thêm một sinh viên":"Tạo tài khoản Maker/Checker"}</h3>
         <label>Tên đăng nhập<input value={username} onChange={(e)=>setUsername(e.target.value)} required /></label><label>Mật khẩu ban đầu<input type="password" minLength={12} placeholder="Tối thiểu 12 ký tự" value={password} onChange={(e)=>setPassword(e.target.value)} required /></label>
-        {viewer!=="maker"&&<label>Vai trò<select value={role} onChange={(e)=>setRole(e.target.value as Role)}>{Object.entries(roleLabel).filter(([v])=>v!=="student").map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
+        {viewer!=="maker"&&<label>Vai trò<select value={role} onChange={(e)=>setRole(e.target.value as Role)}>{Object.entries(roleLabel).filter(([v])=>v==="maker"||v==="checker").map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
         {role==="student"&&<><label>Mã sinh viên duy nhất<input value={studentCode} onChange={(e)=>setStudentCode(e.target.value)} placeholder="AT190226" required /></label>{profileFields(profile,setProfile)}</>}
         <button className="button primary" disabled={busy}>{busy?"Đang tạo…":"Tạo tài khoản"}</button>
       </form>

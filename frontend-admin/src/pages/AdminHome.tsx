@@ -13,7 +13,8 @@ import Users from "./Users";
 type Tab = "overview" | "maker" | "checker" | "records" | "users" | "audit" | "demo";
 type NavItem = { id: Tab; label: string; icon: IconName };
 
-// Maker: chuẩn bị dữ liệu (hồ sơ sinh viên, phiếu cấp, đề nghị thu hồi). Checker: phê duyệt và quản lý tài khoản nghiệp vụ.
+// Maker: chuẩn bị dữ liệu (hồ sơ sinh viên, phiếu cấp, đề nghị thu hồi). Checker: chỉ phê duyệt và xem nhật ký.
+// Admin (quản trị hệ thống): chỉ quản lý tài khoản Maker/Checker, không thấy dữ liệu văn bằng.
 const makerTabs: NavItem[] = [
   { id: "overview", label: "Tổng quan", icon: "overview" },
   { id: "users", label: "Hồ sơ sinh viên", icon: "users" },
@@ -26,6 +27,10 @@ const checkerTabs: NavItem[] = [
   { id: "overview", label: "Tổng quan", icon: "overview" },
   { id: "checker", label: "Phê duyệt", icon: "approve" },
   { id: "records", label: "Văn bằng", icon: "certificate" },
+  { id: "audit", label: "Nhật ký", icon: "audit" },
+];
+
+const adminTabs: NavItem[] = [
   { id: "users", label: "Tài khoản", icon: "users" },
   { id: "audit", label: "Nhật ký", icon: "audit" },
   { id: "demo", label: "Dữ liệu demo", icon: "batch" },
@@ -52,6 +57,7 @@ const roleLabels: Record<Role, string> = {
   maker: "Maker",
   checker: "Checker",
   student: "Sinh viên",
+  admin: "Quản trị hệ thống",
 };
 
 export default function AdminHome({
@@ -63,8 +69,8 @@ export default function AdminHome({
   username: string;
   onLogout: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("overview");
-  const tabs = role === "checker" ? checkerTabs : makerTabs;
+  const [tab, setTab] = useState<Tab>(role === "admin" ? "users" : "overview");
+  const tabs = role === "admin" ? adminTabs : role === "checker" ? checkerTabs : makerTabs;
 
   return (
     <div className="admin-shell">
@@ -112,12 +118,12 @@ export default function AdminHome({
           <button className="button ghost small-button" onClick={onLogout} type="button">Đăng xuất</button>
         </header>
         <main>
-          {tab === "overview" && <Overview role={role} />}
+          {tab === "overview" && role !== "admin" && <Overview role={role} />}
           {tab === "maker" && role === "maker" && <IssueRequest />}
           {tab === "checker" && role === "checker" && <div className="stacked-sections"><Checker /><Records role="checker" preset="revocation_requested" /></div>}
-          {tab === "records" && <Records role={role} />}
-          {tab === "users" && <Users role={role} />}
-          {tab === "demo" && role === "checker" && <DemoData />}
+          {tab === "records" && role !== "admin" && <Records role={role} />}
+          {tab === "users" && (role === "maker" || role === "admin") && <Users role={role} />}
+          {tab === "demo" && role === "admin" && <DemoData />}
           {tab === "audit" && <Audit />}
         </main>
       </div>

@@ -17,7 +17,7 @@ Hệ thống tách ba nhóm người dùng:
 | **Student** | Đăng nhập cổng sinh viên, xem và tải chứng thư thuộc về mình |
 | **Khách công khai** | Xác minh chứng thư mà không cần đăng nhập |
 
-Hệ thống **không có vai trò Admin riêng**. Các nghiệp vụ quản trị thuộc quyền Checker.
+Từ 12/12/2026 hệ thống có thêm vai trò **Quản trị hệ thống (`admin`)** chỉ để tạo và xem tài khoản Maker/Checker, xem nhật ký sự kiện tài khoản và dọn dữ liệu demo. `admin` không lập phiếu, không duyệt, không thu hồi và không đọc dữ liệu văn bằng; Checker không còn tạo được tài khoản. Tài khoản `admin` đầu tiên chỉ tạo được bằng lệnh `node dist/src/cli/seed-demo-accounts.js <tệp.json>` trên máy chủ (migration `AdminRole1790700000000` mở rộng ràng buộc `CHK_users_role`).
 
 ### Nguyên tắc Maker–Checker
 
@@ -99,7 +99,7 @@ Luồng mũi tên thể hiện hướng gọi chính, không đồng nghĩa mọ
 | `frontend-client/` | Student | Đăng nhập và xem các chứng thư đã phát hành hoặc đã thu hồi gắn với người nhận |
 | `frontend-verify/` | Bất kỳ người xác minh nào | Gửi chứng thư JSON tới API công khai và hiển thị kết quả xác minh |
 
-Tên thư mục `frontend-admin` chỉ mô tả cổng nghiệp vụ. Hệ thống **không có vai trò `Admin` độc lập**; các quyền trong cổng này vẫn được kiểm soát bằng hai vai trò `maker` và `checker`.
+Tên thư mục `frontend-admin` chỉ mô tả cổng nghiệp vụ, dùng chung cho `maker`, `checker` và `admin`; menu hiển thị theo vai trò và mọi quyền đều được backend kiểm tra lại ở từng yêu cầu.
 
 Các frontend là ứng dụng React/Vite. Chúng không truy cập trực tiếp PostgreSQL, Redis, Bitcoin RPC hoặc khóa phát hành. Mọi thao tác nghiệp vụ đều đi qua backend để dữ liệu được kiểm tra, phân quyền và ghi audit thống nhất.
 

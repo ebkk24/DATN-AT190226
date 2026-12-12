@@ -279,6 +279,7 @@ td strong { color: #28364a; }
 .role-chip.maker { color: #75510b; background: #fff0c8; }
 .role-chip.checker { color: #155a96; background: #dceeff; }
 .role-chip.student { color: #386349; background: #dff3e7; }
+.role-chip.admin { color: #6b2f86; background: #f1e4f7; }
 
 .two-column-layout { display: grid; grid-template-columns: minmax(290px, .72fr) minmax(0, 1.5fr); align-items: start; gap: 18px; }
 .sticky-card { position: sticky; top: 24px; padding: 22px; }

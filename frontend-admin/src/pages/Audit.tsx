@@ -5,6 +5,7 @@ const roleLabels: Record<string, string> = {
   maker: "Maker",
   checker: "Checker",
   student: "Sinh viên",
+  admin: "Quản trị hệ thống",
 };
 
 const actionLabels: Record<string, string> = {

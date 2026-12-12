@@ -107,6 +107,17 @@ export class AuditService {
   }
 
   async list(limit = 200, username?: string, role?: string) {
+    // Admin chỉ xem sự kiện quản trị tài khoản và thao tác của chính mình, không xem nghiệp vụ văn bằng.
+    if (role === 'admin') {
+      return this.repo
+        .createQueryBuilder('audit')
+        .where('audit.action IN (:...actions)', { actions: ['register', 'demo_reset'] })
+        .orWhere('audit.actor = :username', { username })
+        .orderBy('audit.createdAt', 'DESC')
+        .addOrderBy('audit.id', 'DESC')
+        .take(limit)
+        .getMany();
+    }
     if (role !== 'maker' || !username) {
       return this.repo.find({
         order: { createdAt: 'DESC', id: 'DESC' },

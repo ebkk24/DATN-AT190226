@@ -12,8 +12,25 @@ describe('AuthService register', () => {
   };
   const base = { username: 'u01', password: 'x'.repeat(12), recipientName: 'A', studentCode: 'AT1', dateOfBirth: '2004-01-01', email: 'a@b.vn', cohort: '2022 - 2027' };
 
-  it('Checker không được tạo tài khoản Student', async () => {
-    await expect(make().register({ ...base, role: 'student' }, 'checker01', 'checker')).rejects.toThrow('Hồ sơ sinh viên do Maker quản lý');
+  it('Checker không được tạo bất kỳ tài khoản nào', async () => {
+    for (const role of ['maker', 'checker', 'student'] as const) {
+      await expect(make().register({ ...base, role }, 'checker01', 'checker')).rejects.toThrow('Vai trò này không được tạo tài khoản');
+    }
+  });
+
+  it('Admin không được tạo tài khoản Student', async () => {
+    await expect(make().register({ ...base, role: 'student' }, 'admin01', 'admin')).rejects.toThrow('Hồ sơ sinh viên do Maker quản lý');
+  });
+
+  it('Admin tạo được tài khoản Maker và Checker, có ghi nhật ký', async () => {
+    const audit = { log: jest.fn() };
+    const users = { findOne: jest.fn().mockResolvedValue(null), create: jest.fn((v) => v), save: jest.fn(async (v) => v) };
+    const service = new AuthService(users as never, {} as never, audit as never);
+    for (const role of ['maker', 'checker'] as const) {
+      const result = await service.register({ ...base, username: `${role}02`, role }, 'admin01', 'admin');
+      expect(result.role).toBe(role);
+    }
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'register', actor: 'admin01', actorRole: 'admin' }));
   });
 
   it('Maker không được tạo tài khoản Checker', async () => {

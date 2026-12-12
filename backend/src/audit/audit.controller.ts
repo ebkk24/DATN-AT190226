@@ -5,7 +5,7 @@ import { AuditService } from './audit.service';
 
 @Controller('api/audit')
 @UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('maker', 'checker')
+@Roles('maker', 'checker', 'admin')
 export class AuditController {
   constructor(private readonly svc: AuditService) {}
 

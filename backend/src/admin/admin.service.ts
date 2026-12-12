@@ -16,9 +16,10 @@ export class AdminService {
   ) {}
 
   // Maker chỉ thấy tài khoản Student (hồ sơ do Maker quản lý); Checker thấy toàn bộ.
-  async list(viewerRole = 'checker') {
+  // Maker chỉ thấy hồ sơ sinh viên; Admin chỉ thấy tài khoản nghiệp vụ, không đọc dữ liệu cá nhân sinh viên.
+  async list(viewerRole: string) {
     const rows = await this.users.find({
-      where: viewerRole === 'maker' ? { role: 'student' } : {},
+      where: viewerRole === 'maker' ? { role: 'student' } : { role: In(['maker', 'checker', 'admin']) },
       order: { createdAt: 'DESC' },
     });
     return rows.map((user) => ({

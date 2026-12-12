@@ -16,14 +16,10 @@ const statusLabel: Record<IssuanceStatus, string> = {
 
 export default function Overview({ role }: { role: Role }) {
   const [records, setRecords] = useState<CertificateRecord[]>([]);
-  const [userCount, setUserCount] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const jobs: Promise<unknown>[] = [api.listAll().then(setRecords)];
-    if (role === "checker") {
-      jobs.push(api.listUsers().then((users) => setUserCount(users.length)));
-    }
     Promise.all(jobs).catch((err) => {
       setError(err instanceof Error ? err.message : "Không tải được tổng quan");
     });
@@ -40,7 +36,7 @@ export default function Overview({ role }: { role: Role }) {
     <section className="page-section">
       <div className="section-heading">
         <h2>Tổng quan</h2>
-        <span className="count-badge">{records.length} hồ sơ{role === "checker" && userCount !== null ? ` · ${userCount} tài khoản` : ""}</span>
+        <span className="count-badge">{records.length} hồ sơ</span>
       </div>
       {error && <div className="alert error">{error}</div>}
       <div className="stats-grid">

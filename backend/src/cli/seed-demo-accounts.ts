@@ -1,4 +1,4 @@
-// Tạo tài khoản trình diễn (Maker, Checker, ba Student) và ghi nhật ký kiểm toán như khi Checker tạo.
+// Tạo tài khoản trình diễn và tài khoản quản trị hệ thống đầu tiên (admin chỉ tạo bằng lệnh này); có ghi nhật ký kiểm toán.
 //   node dist/src/cli/seed-demo-accounts.js <tệp.json>
 // Tệp JSON: [{ username, password, role, studentCode?, recipientName?, dateOfBirth?, email?, cohort? }]
 import * as fs from 'fs';
@@ -11,7 +11,7 @@ import { AuditService } from '../audit/audit.service';
 type Seed = {
   username: string;
   password: string;
-  role: 'maker' | 'checker' | 'student';
+  role: 'maker' | 'checker' | 'student' | 'admin';
   studentCode?: string;
   recipientName?: string;
   dateOfBirth?: string;

@@ -5,7 +5,7 @@ const API = (
     : `${window.location.protocol}//${window.location.hostname}:4000`)
 ).replace(/\/$/, "");
 
-export type Role = "maker" | "checker" | "student";
+export type Role = "maker" | "checker" | "student" | "admin";
 export type IssuanceStatus =
   | "pending_approval"
   | "queued"

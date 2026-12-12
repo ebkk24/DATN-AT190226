@@ -5,7 +5,8 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 
-export type UserRole = 'maker' | 'checker' | 'student';
+// admin: quản trị hệ thống, chỉ quản lý tài khoản Maker/Checker, không tham gia cấp, duyệt, thu hồi.
+export type UserRole = 'maker' | 'checker' | 'student' | 'admin';
 
 @Entity('users')
 export class User {

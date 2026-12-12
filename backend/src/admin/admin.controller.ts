@@ -22,7 +22,7 @@ import { AuthService } from '../auth/auth.service';
 
 type AuthUser = { userId: string; username: string; role: string };
 
-// Phân tách nhiệm vụ: Maker quản lý hồ sơ sinh viên; Checker quản lý tài khoản Maker/Checker.
+// Phân tách nhiệm vụ: Maker quản lý hồ sơ sinh viên; Admin quản lý tài khoản Maker/Checker; Checker chỉ duyệt.
 @Controller('api/admin')
 export class AdminController {
   constructor(
@@ -31,7 +31,7 @@ export class AdminController {
   ) {}
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('maker', 'checker')
+  @Roles('maker', 'admin')
   @Get('users')
   list(@Req() req: Request) {
     const user = req.user as AuthUser;
@@ -58,9 +58,9 @@ export class AdminController {
     return this.svc.importStudents(dto.students, Boolean(dto.dryRun), user.username, user.role);
   }
 
-  // Maker tạo được Student; Checker tạo được Maker/Checker (kiểm tra trong AuthService.register).
+  // Maker tạo được Student; Admin tạo được Maker/Checker (kiểm tra trong AuthService.register).
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('maker', 'checker')
+  @Roles('maker', 'admin')
   @Post('users')
   create(@Body() dto: RegisterDto, @Req() req: Request) {
     const user = req.user as AuthUser;

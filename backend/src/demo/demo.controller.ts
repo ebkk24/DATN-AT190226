@@ -15,14 +15,14 @@ export class DemoController {
   constructor(private readonly svc: DemoService) {}
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('checker')
+  @Roles('admin')
   @Get('status')
   status() {
     return this.svc.status();
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('checker')
+  @Roles('admin')
   @Post('reset')
   reset(@Body() dto: ResetDto, @Req() req: Request) {
     const user = req.user as { username: string };

@@ -16,6 +16,7 @@ import { AdminService } from './admin.service';
 import {
   ImportStudentsDto,
   RegisterDto,
+  ResetStudentPasswordDto,
   UpdateStudentProfileDto,
 } from '../auth/auth.dto';
 import { AuthService } from '../auth/auth.service';
@@ -48,6 +49,18 @@ export class AdminController {
   ) {
     const user = req.user as AuthUser;
     return this.svc.updateStudentProfile(id, dto, user.username, user.role);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker')
+  @Post('users/:id/student-password')
+  resetStudentPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResetStudentPasswordDto,
+    @Req() req: Request,
+  ) {
+    const user = req.user as AuthUser;
+    return this.svc.resetStudentPassword(id, dto.password, user.username, user.role);
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)

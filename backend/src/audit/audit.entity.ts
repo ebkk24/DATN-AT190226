@@ -16,6 +16,7 @@ export type AuditAction =
   | 'verify'
   | 'repair'
   | 'update_profile'
+  | 'reset_password'
   | 'register_key'
   | 'demo_reset'
   | 'revoke_request'

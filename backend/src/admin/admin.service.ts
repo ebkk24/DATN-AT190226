@@ -130,6 +130,23 @@ export class AdminService {
     return { dryRun: false, ...summary, created };
   }
 
+  // Chỉ áp dụng cho tài khoản Student; mật khẩu mới trả về đúng một lần, không ghi vào nhật ký.
+  async resetStudentPassword(id: string, password: string | undefined, actor: string, actorRole = 'maker') {
+    const student = await this.users.findOne({ where: { id, role: 'student' } });
+    if (!student) throw new ConflictException('Không tìm thấy tài khoản Student');
+    const newPassword = password || `Kma-${randomBytes(9).toString('base64url')}`;
+    student.passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.users.save(student);
+    await this.audit.log({
+      action: 'reset_password',
+      actor,
+      actorRole,
+      targetId: student.id,
+      detail: `${student.username}:student`,
+    });
+    return { username: student.username, studentCode: student.studentCode, password: newPassword };
+  }
+
   async updateStudentProfile(
     id: string,
     dto: UpdateStudentProfileDto,

@@ -64,6 +64,14 @@ export class UpdateStudentProfileDto {
   @IsOptional() @IsString() @Matches(/^\d{4} - \d{4}$/) cohort?: string;
 }
 
+// Maker đặt lại mật khẩu Student: bỏ trống thì máy chủ sinh mật khẩu ngẫu nhiên.
+export class ResetStudentPasswordDto {
+  @IsOptional()
+  @IsString()
+  @Length(12, 128, { message: 'Mật khẩu mới phải có từ 12 đến 128 ký tự' })
+  password?: string;
+}
+
 // Nhập danh sách sinh viên: từng dòng được kiểm tra trong AdminService để báo lỗi theo số dòng.
 export class ImportStudentsDto {
   @IsArray()

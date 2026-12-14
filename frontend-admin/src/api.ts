@@ -278,6 +278,12 @@ export const api = {
     cohort: string;
   }) => authFetch<UserRecord>(`/api/admin/users/${id}/student-profile`, jsonOptions("PATCH", profile)),
 
+  resetStudentPassword: (id: string, password?: string) =>
+    authFetch<{ username: string; studentCode: string; password: string }>(
+      `/api/admin/users/${id}/student-password`,
+      jsonOptions("POST", password ? { password } : {}),
+    ),
+
   listAudit: () => authFetch<AuditRecord[]>("/api/audit"),
 
   listStudents: () => authFetch<StudentListItem[]>("/api/issue/students"),

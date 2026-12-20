@@ -284,6 +284,9 @@ export const api = {
       jsonOptions("POST", password ? { password } : {}),
     ),
 
+  deleteStudent: (id: string) =>
+    authFetch<{ id: string; username: string; studentCode: string }>(`/api/admin/users/${id}`, { method: "DELETE" }),
+
   listAudit: () => authFetch<AuditRecord[]>("/api/audit"),
 
   listStudents: () => authFetch<StudentListItem[]>("/api/issue/students"),

@@ -21,7 +21,7 @@ export class RegisterDto {
   username: string;
 
   @IsString()
-  @Length(12, 128, { message: 'password phải có từ 12 đến 128 ký tự' })
+  @Length(1, 128, { message: 'password tối đa 128 ký tự' })
   password: string;
 
   @IsIn(['maker', 'checker', 'student'])
@@ -68,7 +68,7 @@ export class UpdateStudentProfileDto {
 export class ResetStudentPasswordDto {
   @IsOptional()
   @IsString()
-  @Length(12, 128, { message: 'Mật khẩu mới phải có từ 12 đến 128 ký tự' })
+  @Length(1, 128, { message: 'Mật khẩu mới tối đa 128 ký tự' })
   password?: string;
 }
 

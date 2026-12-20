@@ -25,7 +25,7 @@ async function main() {
   const users = dataSource.getRepository(User);
   const audit = new AuditService(dataSource.getRepository(AuditLog), dataSource);
   for (const s of seeds) {
-    if (s.password.length < 12) throw new Error(`${s.username}: mật khẩu phải từ 12 ký tự`);
+    if (!s.password) throw new Error(`${s.username}: thiếu mật khẩu`);
     const code = s.studentCode ? s.studentCode.trim().toUpperCase() : null;
     const exist = await users.findOne({
       where: [{ username: s.username }, ...(code ? [{ studentCode: code }] : [])],

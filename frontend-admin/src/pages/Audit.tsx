@@ -17,6 +17,7 @@ const actionLabels: Record<string, string> = {
   issue: "Phát hành",
   revoke: "Thu hồi",
   verify: "Xác minh",
+  delete_student: "Xóa hồ sơ sinh viên",
 };
 
 export default function Audit() {

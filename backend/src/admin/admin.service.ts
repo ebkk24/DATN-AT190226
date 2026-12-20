@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { isEmail, isISO8601 } from 'class-validator';
 import { User } from '../auth/user.entity';
+import { IssuedCertificate } from '../issuance/issuance.entity';
 import { UpdateStudentProfileDto } from '../auth/auth.dto';
 import { AuditService } from '../audit/audit.service';
 
@@ -145,6 +146,32 @@ export class AdminService {
       detail: `${student.username}:student`,
     });
     return { username: student.username, studentCode: student.studentCode, password: newPassword };
+  }
+
+  // Xóa hồ sơ Student tạo nhầm: chỉ khi chưa có phiếu/văn bằng nào gắn với sinh viên.
+  // Văn bằng đã lập phải giữ lại để truy vết; muốn hủy thì từ chối phiếu hoặc thu hồi.
+  async deleteStudent(id: string, actor: string, actorRole = 'maker') {
+    return this.users.manager.transaction(async (m) => {
+      const student = await m.getRepository(User).findOne({
+        where: { id, role: 'student' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!student) throw new ConflictException('Không tìm thấy tài khoản Student');
+      const used = await m.getRepository(IssuedCertificate).count({ where: { studentId: id } });
+      if (used)
+        throw new ConflictException(
+          `Sinh viên ${student.studentCode} đã có ${used} phiếu/văn bằng, không xóa được`,
+        );
+      await m.getRepository(User).delete({ id, role: 'student' });
+      await this.audit.log({
+        action: 'delete_student',
+        actor,
+        actorRole,
+        targetId: id,
+        detail: `${student.username}:${student.studentCode}`,
+      });
+      return { id, username: student.username, studentCode: student.studentCode };
+    });
   }
 
   async updateStudentProfile(

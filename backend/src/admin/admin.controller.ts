@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   ParseUUIDPipe,
   Body,
@@ -49,6 +50,14 @@ export class AdminController {
   ) {
     const user = req.user as AuthUser;
     return this.svc.updateStudentProfile(id, dto, user.username, user.role);
+  }
+
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('maker')
+  @Delete('users/:id')
+  deleteStudent(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const user = req.user as AuthUser;
+    return this.svc.deleteStudent(id, user.username, user.role);
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)

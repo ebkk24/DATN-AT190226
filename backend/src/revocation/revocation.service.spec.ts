@@ -491,7 +491,8 @@ describe('RevocationService batch (RVKB)', () => {
       'Thu hồi lô',
       'checker1',
     );
-    expect(res.status).toBe('reconciliation_required');
+    // Gửi lần đầu lỗi; bước đối soát ngay sau đó gửi lại đúng raw cũ và xác nhận.
+    expect(res.status).toBe('confirmed');
 
     await h.service.reconcilePending();
     expect(sentRaws).toEqual(['exact-signed-raw', 'exact-signed-raw']);

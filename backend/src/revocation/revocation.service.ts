@@ -248,6 +248,29 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Chỉ phát lại raw transaction đã checkpoint; tuyệt đối không tạo giao dịch thay thế. */
+  // Regtest không tự đào khối: giao dịch thu hồi theo lô cũng phải tự đào 1 khối như thu hồi lẻ,
+  // nếu không lô chỉ được xác nhận khi có thao tác khác tình cờ đào khối.
+  private async mineIfUnconfirmed(rawTransaction: string, txid: string) {
+    const tx = await this.findTransaction(txid);
+    if (!tx || (tx.confirmations || 0) >= 1) return tx;
+    let miningAddress = process.env.ISSUING_ADDRESS;
+    if (!miningAddress) {
+      const decoded = await this.rpc<DecodedTransaction>(
+        'decoderawtransaction',
+        [rawTransaction],
+        false,
+      );
+      const output = decoded.vout?.find(
+        (item: any) => item.scriptPubKey?.address,
+      ) as any;
+      miningAddress = output?.scriptPubKey?.address;
+    }
+    if (!miningAddress)
+      throw new Error('Khong xac dinh duoc dia chi dao regtest');
+    await this.rpc('generatetoaddress', [1, miningAddress], false);
+    return this.findTransaction(txid);
+  }
+
   private async ensureBroadcast(
     rawTransaction: string,
     txid: string,
@@ -423,7 +446,31 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Duyệt lô: chuẩn bị + gửi giao dịch (giữ khóa thu hồi), nhả khóa rồi đối soát ngay
+  // (đào khối trên regtest, chuyển revoked) thay vì chờ tác vụ nền.
   async revokeBatch(ids: string[], reason: string, revokedBy: string) {
+    const result: any = await this.prepareRevocationBatch(
+      ids,
+      reason,
+      revokedBy,
+    );
+    if (!result?.batchId) return result;
+    let status: string | undefined;
+    try {
+      status = await this.reconcileBatch(result.batchId);
+    } catch (error: any) {
+      this.logger.warn(
+        `Doi soat ngay lo ${result.batchId} loi, tac vu nen se thu lai: ${error?.message || error}`,
+      );
+    }
+    return { ...result, status: status ?? result.status };
+  }
+
+  private async prepareRevocationBatch(
+    ids: string[],
+    reason: string,
+    revokedBy: string,
+  ) {
     const uniqueIds = Array.from(new Set(ids));
     if (uniqueIds.length === 0) {
       throw new BadRequestException('Cần ít nhất 1 văn bằng để thu hồi');
@@ -560,7 +607,7 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async reconcileBatch(batchId: string) {
+  private async reconcileBatch(batchId: string): Promise<string | undefined> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     try {
@@ -576,7 +623,7 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
         !batch.txid ||
         !batch.rawTransaction
       )
-        return;
+        return batch?.status;
 
       let tx = await this.findTransaction(batch.txid);
       if (!tx) {
@@ -594,7 +641,9 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
         await queryRunner.manager.save(batch);
         tx = await this.findTransaction(batch.txid);
       }
-      if (!tx || (tx.confirmations || 0) < 1) return;
+      if (tx && (tx.confirmations || 0) < 1)
+        tx = await this.mineIfUnconfirmed(batch.rawTransaction, batch.txid);
+      if (!tx || (tx.confirmations || 0) < 1) return batch.status;
 
       const expectedScript = this.revocationBatchPayload(
         batch.merkleRoot,
@@ -648,6 +697,7 @@ export class RevocationService implements OnModuleInit, OnModuleDestroy {
         this.logger.log(
           `Confirmed batch ${batch.id} (${batch.merkleRoot}) -> tx ${batch.txid}`,
         );
+        return 'confirmed';
       } catch (err) {
         if (!committed && queryRunner.isTransactionActive) {
           await queryRunner.rollbackTransaction().catch(() => undefined);

@@ -82,3 +82,70 @@ describe('AdminService.resetStudentPassword', () => {
     expect(users.save).not.toHaveBeenCalled();
   });
 });
+
+describe('AdminService.deleteStudent', () => {
+  function setup(certCount: number, exists = true) {
+    const deleted: unknown[] = [];
+    const userRepo = {
+      findOne: jest.fn(() =>
+        Promise.resolve(
+          exists
+            ? {
+                id: 's1',
+                username: 'sv99',
+                studentCode: 'AT199999',
+                role: 'student',
+              }
+            : null,
+        ),
+      ),
+      delete: jest.fn((w: unknown) => {
+        deleted.push(w);
+        return Promise.resolve();
+      }),
+    };
+    const certRepo = { count: jest.fn(() => Promise.resolve(certCount)) };
+    const manager = {
+      getRepository: (e: { name: string }) =>
+        e.name === 'User' ? userRepo : certRepo,
+    };
+    const users = {
+      manager: { transaction: (fn: (m: unknown) => unknown) => fn(manager) },
+    };
+    const audit = { log: jest.fn(() => Promise.resolve()) };
+    return {
+      svc: new AdminService(users as never, audit as never),
+      deleted,
+      audit,
+    };
+  }
+
+  it('xoa Student chua co phieu va ghi nhat ky', async () => {
+    const { svc, deleted, audit } = setup(0);
+    const r = await svc.deleteStudent('s1', 'maker_demo');
+    expect(r.studentCode).toBe('AT199999');
+    expect(deleted).toEqual([{ id: 's1', role: 'student' }]);
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'delete_student',
+        actor: 'maker_demo',
+      }),
+    );
+  });
+
+  it('khong xoa Student da co phieu/van bang', async () => {
+    const { svc, deleted } = setup(2);
+    await expect(svc.deleteStudent('s1', 'maker_demo')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(deleted).toHaveLength(0);
+  });
+
+  it('khong xoa tai khoan khong phai Student', async () => {
+    const { svc, deleted } = setup(0, false);
+    await expect(
+      svc.deleteStudent('maker-id', 'maker_demo'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(deleted).toHaveLength(0);
+  });
+});
